@@ -135,6 +135,30 @@ async function reply(text: string, skillId: string | undefined, db: D1Database):
 export const onRequestOptions: PagesFunction = async () =>
   new Response(null, { status: 204, headers: CORS_HEADERS });
 
+export const onRequestGet: PagesFunction = async () =>
+  Response.json(
+    { error: "method_not_allowed", message: "A2A endpoint accepts POST JSON-RPC requests." },
+    {
+      status: 405,
+      headers: {
+        ...CORS_HEADERS,
+        Allow: "POST, OPTIONS",
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+
+export const onRequestHead: PagesFunction = async () =>
+  new Response(null, {
+    status: 405,
+    headers: {
+      ...CORS_HEADERS,
+      Allow: "POST, OPTIONS",
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
+
 export const onRequestPost: PagesFunction<Env> = async (ctx) => {
   let parsed: unknown;
   try {

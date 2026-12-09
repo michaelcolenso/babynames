@@ -370,6 +370,11 @@ async function rebuildIndexesIfNeeded(db: D1Database): Promise<void> {
     db.prepare(
       "CREATE INDEX IF NOT EXISTS names_sex_status_total_desc ON names(sex, status, total_count DESC, peak_count DESC, latest_count DESC, name)",
     ),
+    // migrations/20261209T130000_d1_hot_query_indexes.sql:
+    // covering index for batched status lookups: WHERE sex = ? AND name IN (...).
+    db.prepare(
+      "CREATE INDEX IF NOT EXISTS names_sex_name_status ON names(sex, name, status, latest_count)",
+    ),
   ]);
 }
 

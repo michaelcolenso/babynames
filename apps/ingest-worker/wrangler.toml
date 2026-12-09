@@ -1,7 +1,12 @@
 name = "name-vitals-ingest"
 main = "src/index.ts"
-compatibility_date = "2026-05-03"
+compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = false
+preview_urls = false
+
+[placement]
+mode = "smart"
 
 [[d1_databases]]
 binding = "DB"
@@ -31,6 +36,10 @@ STATE_SSA_URL = "https://www.ssa.gov/oact/babynames/state/namesbystate.zip"
 # runs newsletter housekeeping; SSA blocks this Worker's download, so the
 # yearly load is started by hand through /run.
 [observability]
+enabled = true
+head_sampling_rate = 1
+
+[observability.traces]
 enabled = true
 head_sampling_rate = 1
 

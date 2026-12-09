@@ -28,7 +28,8 @@ export function encodeSpark(series: Record<number, number>, ym: number, yM: numb
   return out;
 }
 
-export function decodeSpark(blob: ArrayBuffer | Uint8Array): number[] {
+export function decodeSpark(blob: ArrayBuffer | Uint8Array | readonly number[]): number[] {
+  if (Array.isArray(blob)) return blob.map(Number);
   const u8 = blob instanceof Uint8Array ? blob : new Uint8Array(blob);
   return Array.from(u8);
 }

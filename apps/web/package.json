@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler pages dev public --compatibility-date=2026-05-03",
+    "dev": "wrangler pages dev public --compatibility-date=2026-12-01",
     "deploy": "node ../../scripts/stamp-build-id.mjs && wrangler pages deploy public --project-name=nobodynamed",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

@@ -14,9 +14,11 @@ import {
   buildTerminalLetters,
   buildSuffixWaves,
   buildNameSurvival,
+  buildDecadesSummary,
   collectTerminalLetters,
   collectSuffixWaves,
   collectNameSurvival,
+  collectDecadesSummary,
   computeVizPayload,
   readVizPayload,
   writeVizPayload,
@@ -27,6 +29,7 @@ import {
   type SuffixWavesResponse,
   type NameSurvivalResponse,
 } from "../packages/shared/src/viz-payloads";
+import { getCachedNameSparks } from "../packages/shared/src/d1-queries";
 
 // node:sqlite is Node 22+; the workflows pin Node 20, so this skips on CI.
 // Resolve lazily rather than failing the run.
@@ -74,6 +77,7 @@ function seed(): SqliteDb {
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_lower TEXT NOT NULL,
       sex TEXT NOT NULL, first_year INTEGER NOT NULL, last_year INTEGER,
       peak_year INTEGER, peak_count INTEGER, total_count INTEGER,
+      spark_blob BLOB,
       UNIQUE(name, sex));
     CREATE TABLE name_years (
       name_id INTEGER NOT NULL, year INTEGER NOT NULL, count INTEGER NOT NULL,
@@ -83,11 +87,11 @@ function seed(): SqliteDb {
       PRIMARY KEY (year, sex));
     CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     INSERT INTO meta (key, value) VALUES ('data_version', 'v1');
-    INSERT INTO names (id, name, name_lower, sex, first_year, last_year, peak_year, peak_count, total_count) VALUES
-      (1,'Ava','ava','F',2000,2001,2001,900,1400),
-      (2,'Mia','mia','F',2000,2001,2000,800,900),
-      (3,'Leo','leo','M',2000,2001,2001,700,1000),
-      (4,'Max','max','M',2000,2001,2000,600,700);
+    INSERT INTO names (id, name, name_lower, sex, first_year, last_year, peak_year, peak_count, total_count, spark_blob) VALUES
+      (1,'Ava','ava','F',2000,2001,2001,900,1400,X'8ebbff'),
+      (2,'Mia','mia','F',2000,2001,2000,800,900,X'ff2000'),
+      (3,'Leo','leo','M',2000,2001,2001,700,1000,X'6eff00'),
+      (4,'Max','max','M',2000,2001,2000,600,700,X'ff2a00');
     INSERT INTO name_years (name_id, year, count) VALUES
       (1,2000,500),(2,2000,800),(3,2000,300),(4,2000,600),
       (1,2001,900),(2,2001,100),(3,2001,700),(4,2001,100);
@@ -213,4 +217,61 @@ test("writeVizPayload replaces in place rather than accumulating rows", { skip }
   const rows = sqlite.prepare("SELECT COUNT(*) AS n FROM viz_payloads").get() as { n: number };
   assert.equal(rows.n, 1);
   assert.deepEqual(await readVizPayload(db, "concentration", "v2"), { a: 2 });
+});
+
+test("decades-summary collects coed top names per decade in descending decade order", { skip }, async () => {
+  const sqlite = seed();
+  sqlite.exec(`
+    INSERT INTO names (id, name, name_lower, sex, first_year, last_year, peak_year, peak_count, total_count, spark_blob) VALUES
+      (5,'Mary','mary','F',1990,1990,1990,500,500,X'ff00');
+    INSERT INTO name_years (name_id, year, count) VALUES (5,1990,500);
+  `);
+  const db = makeDb(sqlite);
+  const entries = await collectDecadesSummary(db, 1990, 2001, 2);
+  const body = buildDecadesSummary(entries, 1990, 2001);
+  assert.equal(body.ym, 1990);
+  assert.equal(body.yM, 2001);
+  assert.deepEqual(
+    body.decades.map((d) => [d.label, d.startYear, d.endYear]),
+    [
+      ["2000s", 2000, 2009],
+      ["1990s", 1990, 1999],
+    ],
+  );
+  assert.deepEqual(
+    body.decades[0]!.names.map((n) => [n.name, n.sex, n.decade_total, n.rank]),
+    [
+      ["Ava", "F", 1400, 1],
+      ["Leo", "M", 1000, 2],
+    ],
+  );
+  assert.deepEqual(body.decades[0]!.names[0]!.spark, [0x8e, 0xbb, 0xff]);
+  assert.deepEqual(body.decades[1]!.names[0]!.spark, [0xff, 0x00]);
+});
+
+test("getCachedNameSparks stores responses with a Cache-Control max-age header", { skip }, async () => {
+  const db = makeDb(seed());
+  const stored: { url: string; cacheControl: string | null }[] = [];
+  const prevCaches = (globalThis as { caches?: unknown }).caches;
+  (globalThis as { caches: unknown }).caches = {
+    default: {
+      match: async () => undefined,
+      put: async (req: Request, res: Response) => {
+        stored.push({ url: req.url, cacheControl: res.headers.get("Cache-Control") });
+      },
+    },
+  };
+  try {
+    const sparks = await getCachedNameSparks(db, "v1");
+    assert.equal(sparks.length, 4);
+    assert.equal(stored.length, 1);
+    assert.equal(stored[0]!.url, "https://internal/sparks/v1");
+    assert.match(stored[0]!.cacheControl ?? "", /max-age=\d+/);
+  } finally {
+    if (prevCaches === undefined) {
+      delete (globalThis as { caches?: unknown }).caches;
+    } else {
+      (globalThis as { caches: unknown }).caches = prevCaches;
+    }
+  }
 });

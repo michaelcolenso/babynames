@@ -112,3 +112,14 @@ function notFound(requested: string[]): Response {
     headers: { "Content-Type": "text/html; charset=utf-8", "X-Robots-Tag": "noindex" },
   });
 }
+
+export const onRequestHead: PagesFunction<Env, "names"> = async (ctx) =>
+  withoutBody(await onRequestGet(ctx));
+
+function withoutBody(response: Response): Response {
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}

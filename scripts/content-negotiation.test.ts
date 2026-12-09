@@ -60,11 +60,24 @@ test("keeps agent-discovery documents out of the unpurgeable variant cache", asy
 test("leaves self-caching routes out of the variant cache", async () => {
   const { cachesOwnResponse, usesVariantCache } = await import("../apps/web/functions/_middleware");
 
-  // The sitemap caches itself in sitemap.xml.ts under a data_version key. If the
-  // middleware also cached it, the synthetic `__nv_variant` copy (which
+  // These handlers cache themselves under a data_version key. If the
+  // middleware also cached them, the synthetic `__nv_variant` copy (which
   // purge-by-URL cannot address) would shadow the handler's entry for the whole
-  // s-maxage window and hold a stale 1.9 MB document there.
-  assert.equal(cachesOwnResponse("/sitemap.xml"), true);
+  // s-maxage window and hold a stale document there.
+  for (const path of [
+    "/sitemap.xml",
+    "/api/concentration",
+    "/api/decades-summary",
+    "/api/gender-crossings",
+    "/api/name-survival",
+    "/api/name-universe",
+    "/api/phoneme-families",
+    "/api/suffix-waves",
+    "/api/terminal-letters",
+    "/api/top100-history",
+  ]) {
+    assert.equal(cachesOwnResponse(path), true, `expected cachesOwnResponse(${path}) === true`);
+  }
   assert.equal(usesVariantCache("/sitemap.xml"), true);
 
   assert.equal(cachesOwnResponse("/"), false);
@@ -111,4 +124,46 @@ test("sends the deleted two-americas post to its replacement", async () => {
   assert.equal(canonicalizePath("/blog/two-americas/"), "/blog/mateo-and-maverick/");
   // A live post is untouched.
   assert.equal(canonicalizePath("/blog/mateo-and-maverick/"), null);
+});
+
+test("HEAD / preserves Link, Vary, and Cache-Control with an empty body", async () => {
+  const { onRequestHead } = await import("../apps/web/functions/index");
+  const res = await onRequestHead({
+    request: new Request("https://nobodynamed.com/", { method: "HEAD" }),
+    env: {
+      ASSETS: {
+        fetch: async () =>
+          new Response("<!doctype html><html></html>", {
+            status: 200,
+            headers: { "Content-Type": "text/html; charset=utf-8" },
+          }),
+      },
+    },
+  } as never);
+
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), "");
+  assert.match(res.headers.get("Link") ?? "", /rel="api-catalog"/);
+  assert.equal(res.headers.get("Vary"), "Accept");
+  assert.match(res.headers.get("Cache-Control") ?? "", /s-maxage=3600/);
+});
+
+test("GET and HEAD on /mcp and /a2a return 405 with Allow: POST, OPTIONS", async () => {
+  const mcp = await import("../apps/web/functions/mcp");
+  const a2a = await import("../apps/web/functions/a2a");
+
+  for (const [name, mod] of [
+    ["mcp", mcp],
+    ["a2a", a2a],
+  ] as const) {
+    const getRes = await mod.onRequestGet({} as never);
+    assert.equal(getRes.status, 405, `${name} GET status`);
+    assert.equal(getRes.headers.get("Allow"), "POST, OPTIONS", `${name} GET Allow`);
+    assert.equal(getRes.headers.get("Cache-Control"), "no-store", `${name} GET Cache-Control`);
+
+    const headRes = await mod.onRequestHead({} as never);
+    assert.equal(headRes.status, 405, `${name} HEAD status`);
+    assert.equal(headRes.headers.get("Allow"), "POST, OPTIONS", `${name} HEAD Allow`);
+    assert.equal(await headRes.text(), "", `${name} HEAD body`);
+  }
 });

@@ -87,8 +87,21 @@ export function usesVariantCache(pathname: string): boolean {
  * own entry for the whole s-maxage window. Keep this in sync with the handlers
  * named here.
  */
+const SELF_CACHED_ROUTES = new Set([
+  "/sitemap.xml",
+  "/api/concentration",
+  "/api/decades-summary",
+  "/api/gender-crossings",
+  "/api/name-survival",
+  "/api/name-universe",
+  "/api/phoneme-families",
+  "/api/suffix-waves",
+  "/api/terminal-letters",
+  "/api/top100-history",
+]);
+
 export function cachesOwnResponse(pathname: string): boolean {
-  return pathname === "/sitemap.xml";
+  return SELF_CACHED_ROUTES.has(pathname);
 }
 
 // The production deployment answers on its Pages alias as well as the custom

@@ -17,9 +17,17 @@
 // payload and a live-computed one cannot drift.
 
 import type { D1Database } from "@cloudflare/workers-types";
+import { decodeSpark } from "./spark-blob";
+import type { DecadeTopRow, DecadeTopSparkRow } from "./d1-queries";
 import type { Sex } from "./schema";
 
-export const VIZ_KEYS = ["concentration", "terminal-letters", "suffix-waves", "name-survival"] as const;
+export const VIZ_KEYS = [
+  "concentration",
+  "terminal-letters",
+  "suffix-waves",
+  "name-survival",
+  "decades-summary",
+] as const;
 export type VizKey = (typeof VIZ_KEYS)[number];
 
 // How many per-year statements to pipeline in one db.batch(). Matches the
@@ -399,6 +407,79 @@ export function buildNameSurvival(data: SurvivalData, ym: number, yM: number): N
 }
 
 /* ------------------------------------------------------------------ *
+ * /api/decades-summary
+ * ------------------------------------------------------------------ */
+
+export interface DecadesSummaryEntry {
+  label: string;
+  startYear: number;
+  endYear: number;
+  names: DecadeTopSparkRow[];
+}
+
+export interface DecadesSummaryResponse {
+  ym: number;
+  yM: number;
+  decades: DecadesSummaryEntry[];
+}
+
+export async function collectDecadesSummary(
+  db: D1Database,
+  ym: number,
+  yM: number,
+  limit = 5,
+): Promise<DecadesSummaryEntry[]> {
+  const startDecade = Math.floor(ym / 10) * 10;
+  const endDecade = Math.floor(yM / 10) * 10;
+  if (yM <= 0 || endDecade < startDecade) return [];
+
+  const cappedLimit = Math.max(1, limit);
+  const decades: DecadesSummaryEntry[] = [];
+  for (let d = endDecade; d >= startDecade; d -= 10) {
+    const startYear = d;
+    const endYear = d + 9;
+    const r = await db
+      .prepare(
+        `WITH ranked AS (
+           SELECT n.name, n.sex, SUM(ny.count) AS decade_total,
+                  ROW_NUMBER() OVER (ORDER BY SUM(ny.count) DESC) AS rank,
+                  n.spark_blob
+             FROM name_years ny
+             JOIN names n ON n.id = ny.name_id
+            WHERE ny.year >= ?1 AND ny.year <= ?2
+            GROUP BY n.id
+         )
+         SELECT name, sex, decade_total, rank, spark_blob
+           FROM ranked
+          WHERE rank <= ?3
+          ORDER BY rank`,
+      )
+      .bind(startYear, endYear, cappedLimit)
+      .all<DecadeTopRow & { spark_blob: ArrayBuffer | Uint8Array | readonly number[] | null }>();
+
+    const names: DecadeTopSparkRow[] = (r.results ?? []).map((row) => ({
+      name: row.name,
+      sex: row.sex,
+      decade_total: row.decade_total,
+      rank: row.rank,
+      spark: row.spark_blob ? decodeSpark(row.spark_blob) : [],
+    }));
+    if (names.length) {
+      decades.push({ label: `${d}s`, startYear, endYear, names });
+    }
+  }
+  return decades;
+}
+
+export function buildDecadesSummary(
+  entries: DecadesSummaryEntry[],
+  ym: number,
+  yM: number,
+): DecadesSummaryResponse {
+  return { ym, yM, decades: entries };
+}
+
+/* ------------------------------------------------------------------ *
  * Storage
  * ------------------------------------------------------------------ */
 
@@ -413,6 +494,8 @@ export async function computeVizPayload(db: D1Database, key: VizKey, ym: number,
       return buildSuffixWaves(await collectSuffixWaves(db), ym, yM);
     case "name-survival":
       return buildNameSurvival(await collectNameSurvival(db, yM), ym, yM);
+    case "decades-summary":
+      return buildDecadesSummary(await collectDecadesSummary(db, ym, yM), ym, yM);
   }
 }
 

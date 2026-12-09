@@ -134,3 +134,13 @@ export const onRequestGet: PagesFunction<Env> = async (ctx) => {
   }
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 };
+
+export const onRequestHead: PagesFunction<Env> = async (ctx) => withoutBody(await onRequestGet(ctx));
+
+function withoutBody(response: Response): Response {
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}

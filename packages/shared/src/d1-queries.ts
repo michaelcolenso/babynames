@@ -1053,7 +1053,10 @@ export async function getCachedNameSparks(db: D1Database, dataVersion: string): 
   await cache.put(
     cacheKey,
     new Response(JSON.stringify(decoded), {
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "public, max-age=86400",
+      },
     }),
   );
   return decoded;

@@ -88,3 +88,13 @@ function escapeHtml(s: string): string {
 function fmt(n: number): string {
   return Number(n).toLocaleString("en-US");
 }
+
+export const onRequestHead: PagesFunction<Env> = async (ctx) => withoutBody(await onRequestGet(ctx));
+
+function withoutBody(response: Response): Response {
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}

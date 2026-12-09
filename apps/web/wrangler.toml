@@ -1,6 +1,9 @@
 name = "nobodynamed"
-compatibility_date = "2026-05-03"
+compatibility_date = "2026-12-01"
 pages_build_output_dir = "public"
+
+[placement]
+mode = "smart"
 
 [[d1_databases]]
 binding = "DB"

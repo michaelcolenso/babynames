@@ -124,3 +124,14 @@ function notFound(heading: string, messageHtml: string, canonical: string): Resp
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
+
+export const onRequestHead: PagesFunction<Env, "state"> = async (ctx) =>
+  withoutBody(await onRequestGet(ctx));
+
+function withoutBody(response: Response): Response {
+  return new Response(null, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
