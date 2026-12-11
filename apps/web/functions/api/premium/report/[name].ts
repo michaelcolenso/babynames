@@ -94,7 +94,7 @@ function paymentRequired(payTo: string, resource: string): PaymentRequirements {
 function paymentRequiredResponse(status: number, error: string, requirements: PaymentRequirements) {
   return Response.json(
     { x402Version: X402_VERSION, error, accepts: [requirements] },
-    { status },
+    { status, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -148,7 +148,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: facilitatorBody,
+      signal: AbortSignal.timeout(10_000),
     });
+    if (!verifyRes.ok) {
+      return paymentRequiredResponse(402, "Payment verification failed", requirements);
+    }
     verify = await verifyRes.json();
   } catch {
     return paymentRequiredResponse(402, "Payment verification failed", requirements);
@@ -202,7 +206,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: facilitatorBody,
+      signal: AbortSignal.timeout(10_000),
     });
+    if (!settleRes.ok) {
+      return paymentRequiredResponse(402, "Payment settlement failed", requirements);
+    }
     settle = await settleRes.json();
   } catch {
     return paymentRequiredResponse(402, "Payment settlement failed", requirements);
@@ -212,7 +220,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return paymentRequiredResponse(402, settle.errorReason || "Payment settlement failed", requirements);
   }
 
-  const headers = new Headers({ "Content-Type": "application/json; charset=utf-8" });
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store, private",
+  });
   headers.set("X-PAYMENT-RESPONSE", btoa(JSON.stringify(settle)));
 
   return new Response(JSON.stringify({ name: lower, records: report }), { status: 200, headers });

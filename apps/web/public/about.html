@@ -86,7 +86,7 @@
       </section>
 
       <h2>The data</h2>
-      <p>The underlying dataset is released by the <a target="_blank" rel="noopener" href="https://www.ssa.gov/oact/babynames/">Social Security Administration</a> under a CC0 public-domain dedication. It lists, for every year since 1880, every first name given to at least five American babies that year, along with the count and the sex recorded on the application. Data is refreshed automatically from the SSA once it is updated (typically each May).</p>
+      <p>The underlying dataset is released by the <a target="_blank" rel="noopener" href="https://www.ssa.gov/oact/babynames/">Social Security Administration</a> under a CC0 public-domain dedication. It lists, for every year since 1880, every first name given to at least five American babies that year, along with the count and the sex recorded on the application. New records are published once a year (typically each May) and loaded into the database via our Worker and queue ingestion pipeline.</p>
 
       <h2>What "status" means</h2>
       <ul>
@@ -101,7 +101,7 @@
       <p>Names given to fewer than five babies in a given year are omitted from the SSA file entirely — not zeroed out. A "zero" here means "fewer than five," not "none."</p>
 
       <h2>Infrastructure</h2>
-      <p>NobodyNamed runs entirely on the Cloudflare edge: <a href="https://pages.cloudflare.com/">Cloudflare Pages</a> for static assets and server-side rendering, <a href="https://developers.cloudflare.com/d1/">D1</a> (SQLite) for the name database, and a <a href="https://developers.cloudflare.com/workers/configuration/cron-triggers/">cron-triggered Worker</a> for annual data refresh from the SSA.</p>
+      <p>NobodyNamed runs on the Cloudflare edge: <a href="https://pages.cloudflare.com/">Cloudflare Pages</a> for static assets and server-side rendering, <a href="https://developers.cloudflare.com/d1/">D1</a> (SQLite) for the name database, and a <a href="https://developers.cloudflare.com/workers/">Cloudflare Worker</a> + Queue pipeline for data ingestion, precomputed analytics, and newsletter delivery.</p>
 
       <h2>API &amp; MCP server</h2>
       <p>All of this data is queryable directly — a free REST API and a remote MCP server for AI agents, no auth required. See <a href="/developers">Developers</a> for the endpoint, connection config, and the full list of tools.</p>
@@ -114,7 +114,7 @@
         <div>NobodyNamed is a small data project about American first names.</div>
         <div class="footer-note">Data sourced from Social Security Administration birth records (1880–present).</div>
       </div>
-      <div><a href="/about">About</a> &middot; <a href="/press">Press</a> &middot; <a href="/developers">Developers</a> &middot; <a target="_blank" rel="noopener" href="https://www.ssa.gov/oact/babynames/">SSA source</a> &middot; <a href="/privacy">Privacy</a></div>
+      <div><a href="/about">About</a> &middot; <a href="/newsletter">Newsletter</a> &middot; <a href="/press">Press</a> &middot; <a href="/developers">Developers</a> &middot; <a target="_blank" rel="noopener" href="https://www.ssa.gov/oact/babynames/">SSA source</a> &middot; <a href="/privacy">Privacy</a></div>
     </footer>
   </div>
   <script src="/assets/webmcp.js" defer></script>

@@ -40,12 +40,14 @@ has its own requirement:
 
 - **`GET /api/premium/report/{name}`** — gated by payment, not identity. See
   below.
-- **`/api/blog/admin`** — a private administrative endpoint. A bare
-  `GET` returns the admin page itself, but every operation that touches data
-  (`?list`, `?load={slug}`, `POST`, `DELETE`) requires either a Cloudflare
-  Access identity (`Cf-Access-Authenticated-User-Email`) or
-  `Authorization: Bearer <secret>`, and returns `401 {"error":"unauthorized"}`
-  without one. There are no credentials to hand out.
+- **`/api/blog/admin`** — a private administrative endpoint. Every operation,
+  including `GET`, requires either a validated Cloudflare Access identity
+  (`Cf-Access-Jwt-Assertion`) or `Authorization: Bearer <secret>` (local dev
+  fallback), returning `401 {"error":"unauthorized"}` without one. There are no
+  credentials to hand out.
+- **`POST /api/analytics/event`** — first-party browser telemetry only. Rejects
+  cross-origin or missing-origin requests with `403` and payloads over 4,096
+  bytes with `413`.
 - **`POST /api/newsletter/subscribe`** — no credential, but rate limited. See
   below.
 - **`POST /api/newsletter/unsubscribe`** — requires the signed, single-purpose

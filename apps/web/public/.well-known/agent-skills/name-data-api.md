@@ -13,13 +13,18 @@ None. All endpoints are public.
 ## Endpoints
 
 ### Search names
-`GET /api/search?q={prefix}`
+`GET /api/search?q={prefix}&limit=10`
 
-Returns up to 10 autocomplete suggestions for names beginning with `prefix`.
+Returns up to `limit` (1–25, default 10) autocomplete suggestions for names beginning with `prefix` (minimum 2 characters).
 
-**Response** (JSON array):
+**Response** (JSON):
 ```json
-[{"name": "Michael", "sex": "M"}, {"name": "Michelle", "sex": "F"}]
+{
+  "q": "Mich",
+  "results": [
+    { "name": "Michael", "name_lower": "michael", "sex": "M", "peak_year": 1957, "peak_count": 92777 }
+  ]
+}
 ```
 
 ---
@@ -27,7 +32,7 @@ Returns up to 10 autocomplete suggestions for names beginning with `prefix`.
 ### Full name timeseries
 `GET /api/name/{name}`
 
-Returns complete yearly birth count data for both sexes (M and F) plus trend classification and metrics.
+Returns complete yearly birth count data for the dominant sex (plus `other` when present), trend classification, and metrics.
 
 **Parameters:** `name` is case-insensitive.
 
@@ -35,16 +40,16 @@ Returns complete yearly birth count data for both sexes (M and F) plus trend cla
 ```json
 {
   "name": "Jennifer",
-  "rows": [
-    {
-      "sex": "F",
-      "status": "declining",
-      "peak_year": 1974,
-      "peak_count": 48655,
-      "spark_blob": "<base64>",
-      "years": [[1955, 18], [1956, 42], ...]
-    }
-  ]
+  "sex": "F",
+  "ym": 1880,
+  "yM": 2025,
+  "series": { "1955": 18, "1956": 42 },
+  "other": { "sex": "M", "series": { "1974": 48 } },
+  "status": "endangered",
+  "displayStatus": "Endangered",
+  "peakYear": 1974,
+  "peakCount": 48655,
+  "declinePct": 98
 }
 ```
 
@@ -73,7 +78,7 @@ Top names for a given birth year (1880–2025).
 
 ---
 
-### Individual year detail
+### Decade roster
 `GET /api/decade/{decade}`
 
 Top names by decade. `decade` format: `1990s`, `2000s`, etc.
