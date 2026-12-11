@@ -12,6 +12,7 @@ body.viz-page {
 
 /* ── Header ── */
 body.viz-page header.site {
+  padding-inline: clamp(16px, 3vw, 32px);
   border-bottom: 1px solid var(--rule);
 }
 

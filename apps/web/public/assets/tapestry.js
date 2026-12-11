@@ -34,6 +34,8 @@ function renderSparkFromBuckets(container, spark, sex) {
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
   svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
   svg.style.width = "100%";
   svg.style.height = "100%";
   svg.style.display = "block";

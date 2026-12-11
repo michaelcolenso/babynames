@@ -25,6 +25,7 @@ import type {
   NameRecord,
   NameRegionalAnomaly,
   RelatedName,
+  Sex,
   Status,
   WaveTopology,
 } from "./schema";
@@ -68,7 +69,9 @@ export function describeStatus(
       : current >= 5000
         ? "Strong"
         : current >= 1000
-          ? "Healthy"
+          ? a.status === "endangered"
+            ? "Receding"
+            : "Healthy"
           : current >= 100
             ? "Fragile"
             : current > 0
@@ -189,6 +192,8 @@ interface RenderReportOptions {
   hasShadow?: boolean;
   // Rank among same-sex names in record.yM (top 200 only; null otherwise).
   latestRank?: number | null;
+  // Dominant sex for this name overall so switcher links omit ?sex= for canonical.
+  dominantSex?: Sex;
 }
 
 // Minimum births in a state-era cell before its location quotient can
@@ -289,10 +294,17 @@ function renderReportWithOptions(record: NameRecord, opts: RenderReportOptions =
     primaryNames: [record.name],
   });
 
+  const otherSexHref = record.other
+    ? `/name/${encodeURIComponent(record.name)}/${record.other.sex === opts.dominantSex ? "" : `?sex=${record.other.sex}`}`
+    : "";
+  const sexSwitch = record.other
+    ? ` · <a class="sex-switch" href="${otherSexHref}">View ${record.other.sex === "M" ? "masculine" : "feminine"} dossier →</a>`
+    : "";
+
   return `<article class="report" data-name="${escape(record.name)}" data-sex="${record.sex}" ${identityMeta}>
   <div>
     <header class="dossier-head">
-      <div class="sex">${record.sex === "M" ? "Masculine" : "Feminine"} dossier · first seen ${a.firstYear}</div>
+      <div class="sex">${record.sex === "M" ? "Masculine" : "Feminine"} dossier · first seen ${a.firstYear}${sexSwitch}</div>
       <h1>${escape(record.name)}</h1>
       <div class="status-stack">
         <div class="status-line">
@@ -405,6 +417,7 @@ export function renderFullPage(
     // in which case the destination 404s.
     hasShadow?: boolean;
     latestRank?: number | null;
+    dominantSex?: Sex;
     // Names below the sitemap gate (see name-indexability.ts) stay live for
     // readers and links but ask search engines not to index them.
     noindex?: boolean;
@@ -427,6 +440,8 @@ export function renderFullPage(
     series: record.series,
     other: record.other,
     diaspora: opts.diaspora,
+    status: classifyResult.status,
+    displayStatus: statusLabel,
   });
 
   // FAQPage schema mirrors the visible "Quick answers" Q&A (renderNameAnswers),
@@ -466,6 +481,7 @@ export function renderFullPage(
       narrative,
       hasShadow: opts.hasShadow,
       latestRank: opts.latestRank,
+      dominantSex: opts.dominantSex,
     })}</div>`,
     structuredData,
     scripts: [APP_JS_SRC],

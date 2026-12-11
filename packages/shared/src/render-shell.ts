@@ -50,11 +50,11 @@ const DEFAULT_NAV: NavEntry[] = [
   { label: "About", href: "/about" },
 ];
 
-const STYLESHEET_HREF = "/assets/style.css?v=28";
+const STYLESHEET_HREF = "/assets/style.css?v=29";
 
 // /assets/* carries a 1-day browser TTL, so unversioned script URLs let a
 // returning visitor run yesterday's JS against today's HTML. Bump on change.
-export const APP_JS_SRC = "/assets/app.js?v=3";
+export const APP_JS_SRC = "/assets/app.js?v=4";
 export const LANDING_JS_SRC = "/assets/landing.js?v=2";
 
 // Runs synchronously before the stylesheet is applied, so an explicit
@@ -104,13 +104,15 @@ function renderNav(entries: NavEntry[], currentPath?: string): string {
     const groupActive = entry.items.some((item) => isItemActive(item, currentPath));
     const activeClass = groupActive ? " nav-group-active" : "";
     const links = entry.items.map((item) => renderNavLink(item, currentPath)).join("");
-    return `<details class="nav-group${activeClass}">
+    return `<details class="nav-group${activeClass}" name="site-nav">
     <summary>${escape(entry.label)}</summary>
     <div class="nav-group-panel">${links}</div>
   </details>`;
   });
   return `<nav aria-label="Main navigation">${parts.join("")}</nav>`;
 }
+
+const MOBILE_SEARCH_HTML = `<form class="mobile-search" role="search" action="/" method="get"><input type="search" name="name" placeholder="Search a name…" aria-label="Search a baby name" autocomplete="off" spellcheck="false"><button type="submit" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.3" y1="16.3" x2="21" y2="21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>`;
 
 // Mobile nav flattens groups into a single list — a nested disclosure inside
 // the mobile menu's own disclosure isn't worth the interaction cost at that
@@ -120,7 +122,7 @@ function renderMobileNav(entries: NavEntry[], currentPath?: string): string {
   const links = leaves.map((item) => renderNavLink(item, currentPath)).join("");
   return `<details class="mobile-nav">
   <summary aria-label="Toggle navigation"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></summary>
-  <nav aria-label="Mobile navigation">${links}</nav>
+  <nav aria-label="Mobile navigation">${MOBILE_SEARCH_HTML}${links}</nav>
 </details>`;
 }
 
@@ -282,9 +284,9 @@ ${skipLink}
   </main>
   ${siteFooter(opts.footerVariant, { yearRange: opts.footerYearRange })}
 </div>
-<script src="/assets/theme.js" defer></script>
+<script src="/assets/theme.js?v=2" defer></script>
 <script src="/assets/analytics.js?v=2" defer></script>
-<script src="/assets/header-search.js" defer></script>
+<script src="/assets/header-search.js?v=2" defer></script>
 <script src="/assets/webmcp.js" defer></script>
 ${scriptTags}
 ${jsonBlocks}
