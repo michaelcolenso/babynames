@@ -5,6 +5,7 @@ import { getMeta, getNameSpark, META_KEYS, decodeSpark } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
 import type { Status, Sex } from "@nv/shared";
 import { svgToPng } from "./_wasm";
+import { safeDecodeURIComponent } from "../../_params";
 
 const STATUS_COLOR: Record<Status, string> = {
   rising: "#067d4a",
@@ -119,7 +120,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   if (typeof raw !== "string" || !raw) {
     return new Response("missing name", { status: 400 });
   }
-  const nameLower = decodeURIComponent(raw).toLowerCase();
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) {
+    return new Response("bad request", { status: 400 });
+  }
+  const nameLower = decoded.toLowerCase();
 
   const [row, yMStr] = await Promise.all([getNameSpark(ctx.env.DB, nameLower), getMeta(ctx.env.DB, META_KEYS.maxYear)]);
 

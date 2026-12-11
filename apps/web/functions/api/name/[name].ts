@@ -13,6 +13,7 @@ import {
   type Sex,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../_params";
 
 // The `names` table stores classify.ts's output at ingest time (see
 // packages/shared/src/classify.ts) — reconstruct the ClassifyResult shape
@@ -39,7 +40,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return new Response("missing name", { status: 400 });
   }
 
-  const lower = decodeURIComponent(name).toLowerCase();
+  const decoded = safeDecodeURIComponent(name);
+  if (decoded === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
+  const lower = decoded.toLowerCase();
   const [rows, ymStr, yMStr] = await Promise.all([
     getNameWithSeries(ctx.env.DB, lower),
     getMeta(ctx.env.DB, META_KEYS.minYear),

@@ -6,6 +6,7 @@ import {
   type Sex,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../_params";
 
 export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const name = ctx.params.name;
@@ -17,7 +18,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return Response.json({ error: "invalid_sex" }, { status: 400 });
   }
 
-  const nameLower = decodeURIComponent(name).toLowerCase();
+  const decoded = safeDecodeURIComponent(name);
+  if (decoded === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
+  const nameLower = decoded.toLowerCase();
   const [rows, dataVersion] = await Promise.all([
     getNameWithSeries(ctx.env.DB, nameLower),
     getMeta(ctx.env.DB, META_KEYS.dataVersion),

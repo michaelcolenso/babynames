@@ -23,6 +23,7 @@ import {
   META_KEYS,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../../_params";
 
 // Same trajectory-similarity approach as /api/twin/:name (cosine similarity
 // over normalized spark_blob vectors) — the premium report claims
@@ -113,6 +114,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   if (typeof rawName !== "string" || !rawName) {
     return new Response("missing name", { status: 400 });
   }
+  const decodedName = safeDecodeURIComponent(rawName);
+  if (decodedName === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
 
   const url = new URL(ctx.request.url);
   const resource = `${url.origin}${url.pathname}`;
@@ -153,7 +158,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return paymentRequiredResponse(402, verify.invalidReason || "Payment invalid", requirements);
   }
 
-  const lower = decodeURIComponent(rawName).toLowerCase();
+  const lower = decodedName.toLowerCase();
   const [rows, dataVersion] = await Promise.all([
     getNameWithSeries(ctx.env.DB, lower),
     getMeta(ctx.env.DB, META_KEYS.dataVersion),

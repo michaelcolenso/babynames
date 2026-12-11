@@ -27,12 +27,14 @@ import {
   type Sex,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../_params";
 
 export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const raw = ctx.params.name;
   if (typeof raw !== "string" || !raw) return notFound("missing name");
 
-  const decoded = decodeURIComponent(raw);
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) return new Response("bad request", { status: 400 });
 
   // Guard against users pasting placeholder URLs like /name/:name/.
   // Treat these as malformed templates and send them to home.

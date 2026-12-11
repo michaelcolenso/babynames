@@ -3,6 +3,7 @@
 
 import { getMeta, getNameWithSeries, META_KEYS, type NameRecord, type Sex } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../_params";
 
 const MAX_COMPARE = 3;
 
@@ -16,9 +17,14 @@ export const onRequestGet: PagesFunction<Env> = async (ctx) => {
     );
   }
 
-  const requested = rawNames
+  const decodedParts = rawNames
     .split(/[,+]/)
-    .map((n) => decodeURIComponent(n).trim())
+    .map((n) => safeDecodeURIComponent(n));
+  if (decodedParts.some((n) => n === null)) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
+  const requested = (decodedParts as string[])
+    .map((n) => n.trim())
     .filter(Boolean)
     .slice(0, MAX_COMPARE);
 

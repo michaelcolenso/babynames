@@ -2,6 +2,8 @@
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 # Static assets: scripts/styles are versioned with ?v= (bump on change), but a
 # few files (wordmark.svg, favicon.svg) are referenced unversioned — so cache

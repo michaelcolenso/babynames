@@ -35,9 +35,44 @@ const EVENT_NAMES: readonly AnalyticsEventName[] = [
 
 type IncomingEvent = AnalyticsEvent & { sessionId?: string };
 
+const MAX_ANALYTICS_BODY_BYTES = 4096;
+
+/**
+ * Only accept first-party browser beacons matching the request origin via Origin
+ * or Referer. Prevents arbitrary third-party callers from stuffing D1 rows.
+ */
+export function isSameOriginAnalyticsRequest(request: Request, url: URL): boolean {
+  const origin = request.headers.get("origin");
+  if (origin) return origin === url.origin;
+  const referer = request.headers.get("referer");
+  if (referer) {
+    try {
+      return new URL(referer).origin === url.origin;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export const onRequestPost: PagesFunction<Env> = async (ctx) => {
+  const url = new URL(ctx.request.url);
+  if (!isSameOriginAnalyticsRequest(ctx.request, url)) {
+    return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+
+  let rawText: string;
   try {
-    const body = (await ctx.request.json()) as IncomingEvent;
+    rawText = await ctx.request.text();
+  } catch {
+    return new Response(null, { status: 204 });
+  }
+  if (rawText.length > MAX_ANALYTICS_BODY_BYTES) {
+    return new Response(null, { status: 413, headers: { "Cache-Control": "no-store" } });
+  }
+
+  try {
+    const body = JSON.parse(rawText) as IncomingEvent;
     const name = body?.name;
 
     if (!EVENT_NAMES.includes(name as AnalyticsEventName)) {

@@ -17,6 +17,7 @@ import {
   enrichName,
   revalidateRankings,
   revalidateVizPayloads,
+  sweepOldAnalyticsEvents,
   sweepRateLimits,
   sweepStalePending,
 } from "@nv/shared";
@@ -59,15 +60,19 @@ declare global {
 
 export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    // Newsletter housekeeping shares this cron because it shares the database.
+    // Newsletter & event-table housekeeping share this cron because they share the database.
     // The subscribe endpoint sweeps opportunistically too, but that only fires
     // when someone signs up — a pending row on a quiet week would otherwise
     // outlive the confirmation window the email promises it won't.
     ctx.waitUntil(
-      Promise.all([sweepStalePending(env.DB), sweepRateLimits(env.DB)]).catch((err) => {
+      Promise.all([
+        sweepStalePending(env.DB),
+        sweepRateLimits(env.DB),
+        sweepOldAnalyticsEvents(env.DB),
+      ]).catch((err) => {
         console.error(
           JSON.stringify({
-            message: "scheduled newsletter sweep failed",
+            message: "scheduled housekeeping sweep failed",
             error: err instanceof Error ? err.message : String(err),
           }),
         );

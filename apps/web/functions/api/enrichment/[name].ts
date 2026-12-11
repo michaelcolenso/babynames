@@ -6,6 +6,7 @@
 
 import { getNameEnrichmentBundle, getNameWithSeries, type Sex } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../_params";
 
 export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const name = ctx.params.name;
@@ -13,7 +14,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return new Response("missing name", { status: 400 });
   }
 
-  const lower = decodeURIComponent(name).toLowerCase();
+  const decoded = safeDecodeURIComponent(name);
+  if (decoded === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
+  const lower = decoded.toLowerCase();
   const reqSex = (new URL(ctx.request.url).searchParams.get("sex") ?? "").trim().toUpperCase();
 
   let sex: Sex;
@@ -42,7 +47,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const bundle = await getNameEnrichmentBundle(ctx.env.DB, lower, sex);
   if (!bundle.profile) {
     return Response.json(
-      { error: "not_computed", name: decodeURIComponent(name), sex },
+      { error: "not_computed", name: decoded, sex },
       {
         status: 404,
         headers: { "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=86400" },
@@ -52,7 +57,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
 
   return Response.json(
     {
-      name: decodeURIComponent(name),
+      name: decoded,
       nameLower: lower,
       sex,
       profile: bundle.profile,

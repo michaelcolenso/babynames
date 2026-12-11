@@ -135,6 +135,7 @@ interface AccessJwtHeader {
 interface AccessJwtClaims {
   aud: string[];
   exp: number;
+  nbf?: number;
   iss: string;
   email: string;
   sub: string;
@@ -163,11 +164,11 @@ function parseJwt(token: string): {
 
 // ─── JWKS fetching with minimal in-memory cache ─────────────────────────────
 
-let cachedJwks: { keys: AccessJwk[]; expiresAt: number } | null = null;
+let cachedJwks: { teamDomain: string; keys: AccessJwk[]; expiresAt: number } | null = null;
 
-async function fetchJwks(teamDomain: string): Promise<AccessJwk[]> {
+async function fetchJwks(teamDomain: string, forceRefresh = false): Promise<AccessJwk[]> {
   const now = Date.now();
-  if (cachedJwks && cachedJwks.expiresAt > now) {
+  if (!forceRefresh && cachedJwks && cachedJwks.teamDomain === teamDomain && cachedJwks.expiresAt > now) {
     return cachedJwks.keys;
   }
 
@@ -176,8 +177,8 @@ async function fetchJwks(teamDomain: string): Promise<AccessJwk[]> {
   if (!resp.ok) throw new Error(`jwks_fetch_failed: ${resp.status}`);
 
   const jwks = (await resp.json()) as AccessJwks;
-  // Cache for 1 hour. The keys rotate infrequently.
-  cachedJwks = { keys: jwks.keys, expiresAt: now + 3_600_000 };
+  // Cache for 1 hour. The keys rotate infrequently; a cache miss on kid forces a refresh below.
+  cachedJwks = { teamDomain, keys: jwks.keys, expiresAt: now + 3_600_000 };
   return jwks.keys;
 }
 
@@ -209,9 +210,13 @@ export async function verifyAccessJwt(
 
   const { header, claims, signature, signingInput } = parseJwt(jwt);
 
-  // 1. Fetch JWKS and locate the signing key.
-  const jwks = await fetchJwks(opts.teamDomain);
-  const jwk = jwks.find((k) => k.kid === header.kid);
+  // 1. Fetch JWKS and locate the signing key; refresh once on unknown kid to survive rotation.
+  let jwks = await fetchJwks(opts.teamDomain);
+  let jwk = jwks.find((k) => k.kid === header.kid);
+  if (!jwk) {
+    jwks = await fetchJwks(opts.teamDomain, true);
+    jwk = jwks.find((k) => k.kid === header.kid);
+  }
   if (!jwk) {
     throw new Error(
       `unknown_jwk_kid: header kid=${header.kid}, available kids=${jwks.map((k) => k.kid).join(",")}`,
@@ -219,11 +224,6 @@ export async function verifyAccessJwt(
   }
 
   // 2. Verify the RS256 signature — try JWK import first, then SPKI.
-  const sigLen = signature.byteLength;
-  const dataLen = signingInput.length;
-  console.log(
-    `cf-access: verifying kid=${jwk.kid} nLen=${jwk.n.length} eLen=${jwk.e.length} sigLen=${sigLen} dataLen=${dataLen}`,
-  );
   const data = new TextEncoder().encode(signingInput);
 
   let key: CryptoKey;
@@ -232,16 +232,9 @@ export async function verifyAccessJwt(
     key = await jwkToCryptoKey(jwk);
     importMethod = "jwk";
   } catch {
-    // JWK import failed outright — fall back to SPKI DER.
-    console.log(`cf-access: JWK import failed, trying SPKI fallback`);
     key = await jwkToCryptoKeySpki(jwk);
     importMethod = "spki";
   }
-
-  const keyAlg = key.algorithm as { name: string; hash?: { name: string } };
-  console.log(
-    `cf-access: key imported via ${importMethod} type=${key.type} algName=${keyAlg.name} algHash=${keyAlg.hash?.name ?? "none"} usages=${key.usages.join(",")}`,
-  );
 
   let valid = await crypto.subtle.verify(
     { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
@@ -252,14 +245,9 @@ export async function verifyAccessJwt(
 
   // If JWK-based key didn't verify, try SPKI as a fallback.
   if (!valid && importMethod === "jwk") {
-    console.log(`cf-access: JWK key verification failed, trying SPKI fallback`);
     try {
       key = await jwkToCryptoKeySpki(jwk);
       importMethod = "spki";
-      const keyAlg2 = key.algorithm as { name: string; hash?: { name: string } };
-      console.log(
-        `cf-access: SPKI key imported type=${key.type} algName=${keyAlg2.name} algHash=${keyAlg2.hash?.name ?? "none"}`,
-      );
       valid = await crypto.subtle.verify(
         { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
         key,
@@ -279,9 +267,12 @@ export async function verifyAccessJwt(
 
   // 3. Check claims.
   const now = Math.floor(Date.now() / 1000);
-  if (claims.exp <= now) throw new Error("jwt_expired");
+  if (typeof claims.nbf === "number" && claims.nbf > now) {
+    throw new Error("jwt_not_yet_valid");
+  }
+  if (typeof claims.exp !== "number" || claims.exp <= now) throw new Error("jwt_expired");
 
-  if (!claims.aud.includes(opts.aud)) {
+  if (!Array.isArray(claims.aud) || !claims.aud.includes(opts.aud)) {
     throw new Error(`jwt_aud_mismatch: expected ${opts.aud}, got ${JSON.stringify(claims.aud)}`);
   }
 

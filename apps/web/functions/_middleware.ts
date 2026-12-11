@@ -112,11 +112,11 @@ export function cachesOwnResponse(pathname: string): boolean {
 // endpoints are left alone because a redirect would turn a POST into a GET or
 // break a client that does not follow redirects.
 export const CANONICAL_ORIGIN = "https://nobodynamed.com";
-const PRODUCTION_ALIAS_HOST = "name-vitals.pages.dev";
+const PRODUCTION_ALIAS_HOSTS = new Set(["name-vitals.pages.dev", "nobodynamed.pages.dev"]);
 const ALIAS_PASSTHROUGH = /^\/(?:api\/|mcp(?:\/|$)|a2a(?:\/|$)|\.well-known\/)/;
 
 export function productionAliasRedirect(url: URL, method: string): string | null {
-  if (url.hostname !== PRODUCTION_ALIAS_HOST) return null;
+  if (!PRODUCTION_ALIAS_HOSTS.has(url.hostname)) return null;
   if (method !== "GET" && method !== "HEAD") return null;
   if (ALIAS_PASSTHROUGH.test(url.pathname)) return null;
   const target = new URL(canonicalizePath(url.pathname) ?? url.pathname, CANONICAL_ORIGIN);
@@ -154,7 +154,7 @@ async function handleRequest(ctx: Parameters<PagesFunction>[0], url: URL): Promi
     return ctx.next();
   }
 
-  if (ctx.request.method !== "GET") {
+  if (ctx.request.method !== "GET" && ctx.request.method !== "HEAD") {
     return ctx.next();
   }
 
@@ -195,6 +195,7 @@ async function handleRequest(ctx: Parameters<PagesFunction>[0], url: URL): Promi
   }
 
   const cache = caches.default;
+  const isHead = ctx.request.method === "HEAD";
   // The Cloudflare Cache API keys on the request URL, not on arbitrary request
   // headers. Content-negotiated routes (the homepage serves HTML to browsers
   // and Markdown to `Accept: text/markdown`) therefore collide on a single key
@@ -212,11 +213,18 @@ async function handleRequest(ctx: Parameters<PagesFunction>[0], url: URL): Promi
   const cacheKey = new Request(keyUrl.toString(), { method: "GET" });
 
   const cached = await cache.match(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    if (!isHead) return cached;
+    return new Response(null, {
+      status: cached.status,
+      statusText: cached.statusText,
+      headers: cached.headers,
+    });
+  }
 
   const response = await ctx.next();
   const cacheControl = response.headers.get("Cache-Control");
-  if (cacheControl && /s-maxage=\d+/.test(cacheControl) && response.ok) {
+  if (!isHead && cacheControl && /s-maxage=\d+/.test(cacheControl) && response.ok) {
     ctx.waitUntil(cache.put(cacheKey, response.clone()));
   }
   return response;
@@ -234,6 +242,10 @@ function withResponseHeaders(response: Response, requestId: string): Response {
   if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
   if (!headers.has("Referrer-Policy")) {
     headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  }
+  if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "DENY");
+  if (!headers.has("Permissions-Policy")) {
+    headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   }
   if (!headers.has("X-Request-Id")) headers.set("X-Request-Id", requestId);
   return new Response(response.body, {

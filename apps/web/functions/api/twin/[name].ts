@@ -15,6 +15,7 @@ import {
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
 import type { Sex } from "@nv/shared";
+import { safeDecodeURIComponent } from "../../_params";
 
 function cosineSim(a: number[], b: number[]): number {
   let dot = 0, normA = 0, normB = 0;
@@ -32,7 +33,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   if (typeof raw !== "string" || !raw) {
     return new Response("missing name", { status: 400 });
   }
-  const nameLower = decodeURIComponent(raw).toLowerCase();
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
+  const nameLower = decoded.toLowerCase();
 
   const url = new URL(ctx.request.url);
   const sexParam = url.searchParams.get("sex") as Sex | null;

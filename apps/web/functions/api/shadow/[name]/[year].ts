@@ -3,6 +3,7 @@
 
 import { getMeta, getNameWithSeries, getShadowName, META_KEYS } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../../_params";
 
 export const onRequestGet: PagesFunction<Env, "name" | "year"> = async (ctx) => {
   const rawName = ctx.params.name;
@@ -11,7 +12,10 @@ export const onRequestGet: PagesFunction<Env, "name" | "year"> = async (ctx) => 
     return new Response("missing params", { status: 400 });
   }
 
-  const name = decodeURIComponent(rawName);
+  const name = safeDecodeURIComponent(rawName);
+  if (name === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
   const year = Number(rawYear);
   if (!Number.isInteger(year) || year < 1880 || year > 2100) {
     return new Response("year must be 1880–present", { status: 400 });

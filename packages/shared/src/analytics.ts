@@ -1,3 +1,4 @@
+import type { D1Database } from "@cloudflare/workers-types";
 import type { ContentIdentity, ContentType } from "./content-identity";
 
 export type AnalyticsEventName =
@@ -49,4 +50,23 @@ export function validateAnalyticsEvent(event: AnalyticsEvent): string[] {
   if (event.name === "internal_discovery_click" && !event.targetContentId) errors.push("Discovery clicks need targetContentId");
   if ((event.name === "newsletter_signup_start" || event.name === "newsletter_signup_complete") && !event.sourcePlacement) errors.push("Newsletter signup events need sourcePlacement");
   return errors;
+}
+
+/**
+ * Drops old rows from analytics_events and mcp_events to keep D1 storage
+ * bounded. Wrapped per table so a missing table in a partial schema never
+ * aborts the cron sweep.
+ */
+export async function sweepOldAnalyticsEvents(db: D1Database, retentionDays = 90): Promise<void> {
+  const days = Math.max(1, Math.floor(retentionDays));
+  for (const table of ["analytics_events", "mcp_events"] as const) {
+    try {
+      await db
+        .prepare(`DELETE FROM ${table} WHERE occurred_at < datetime('now', '-' || ?1 || ' days')`)
+        .bind(days)
+        .run();
+    } catch {
+      // Best-effort housekeeping.
+    }
+  }
 }
