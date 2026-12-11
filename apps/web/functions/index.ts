@@ -20,15 +20,15 @@ All endpoints are public. No authentication required. Base URL: \`https://nobody
 
 ### Search names
 \`\`\`
-GET /api/search?q={prefix}
+GET /api/search?q={prefix}&limit=10
 \`\`\`
-Returns up to 10 autocomplete suggestions for names starting with \`prefix\`.
+Returns up to \`limit\` (1–25, default 10) autocomplete suggestions for names starting with \`prefix\` (minimum 2 characters).
 
 ### Full name timeseries
 \`\`\`
 GET /api/name/{name}
 \`\`\`
-Yearly birth counts 1880–2025 for both sexes, plus trend classification (rising/stable/declining/endangered/extinct), peak year, peak count, and computed metrics.
+Yearly birth counts 1880–2025 for the dominant sex (plus \`other\` when present), along with trend classification (rising/stable/declining/endangered/extinct), peak year, peak count, and decline metrics.
 
 ### Site metadata
 \`\`\`
@@ -83,11 +83,11 @@ When visiting https://nobodynamed.com/ in a WebMCP-capable browser, six tools ar
 \`\`\`
 GET /api/premium/report/{name}
 \`\`\`
-Bundles trend classification, peak stats, and trajectory-similar names for a name in one call — the
-free \`/api/name/{name}\` endpoint returns the raw timeseries only. Gated by the
-[x402 protocol](https://x402.org) (scheme \`exact\`, network \`base-sepolia\`, $0.01 USDC): request
-without an \`X-PAYMENT\` header to receive HTTP 402 with payment requirements, pay, and retry with the
-header set. Every other endpoint on this site remains free.
+Bundles trend classification, peak stats, yearly series for all sexes, and trajectory-similar names
+(\`trajectoryMatches\`) in one call — the free \`/api/name/{name}\` endpoint returns trend classification and
+series without similarity matching. Gated by the [x402 protocol](https://x402.org) (scheme \`exact\`, network
+\`base-sepolia\`, $0.01 USDC): request without an \`X-PAYMENT\` header to receive HTTP 402 with payment
+requirements, pay, and retry with the header set. Every other endpoint on this site remains free.
 
 ## Agent-to-Agent (A2A)
 
@@ -99,10 +99,10 @@ full task runner). Send a prefix to search (the default), or set \`message.metad
 ## Bot Identification (Web Bot Auth)
 
 Key directory: https://nobodynamed.com/.well-known/http-message-signatures-directory — publishes the
-Ed25519 public key this site's own automated fetches (the weekly SSA data ingest) sign with, per the
-[IETF Web Bot Auth](https://datatracker.ietf.org/wg/webbotauth/about/) HTTP Message Signatures
-protocol. Outbound requests carry \`Signature-Agent\`, \`Signature-Input\`, and \`Signature\` headers
-covering \`@authority\` and \`signature-agent\`, verifiable against the published key.
+Ed25519 public key this site's outbound automated fetches (for example SSA data ingestion when run)
+sign with, per the [IETF Web Bot Auth](https://datatracker.ietf.org/wg/webbotauth/about/) HTTP Message
+Signatures protocol. Outbound requests carry \`Signature-Agent\`, \`Signature-Input\`, and \`Signature\`
+headers covering \`@authority\` and \`signature-agent\`, verifiable against the published key.
 `;
 
 export const onRequestGet: PagesFunction<Env> = async (ctx) => {

@@ -2,6 +2,7 @@
 
 import { getNameSpark, getCachedNameSparks, decodeSpark, renderTwinPage, getMeta, META_KEYS } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../../_params";
 
 function cosineSim(a: number[], b: number[]): number {
   let dot = 0, normA = 0, normB = 0;
@@ -19,7 +20,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   if (typeof raw !== "string" || !raw) {
     return new Response("missing name", { status: 400 });
   }
-  const decoded = decodeURIComponent(raw);
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) {
+    return new Response("bad request", { status: 400 });
+  }
   const nameLower = decoded.toLowerCase();
 
   const url = new URL(ctx.request.url);

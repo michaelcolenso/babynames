@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://nobodynamed.com/api/og/default">
   <meta name="twitter:card" content="summary_large_image">
       <meta name="theme-color" content="#f7f5f2">
-    <link rel="stylesheet" href="/assets/style.css">
+    <link rel="stylesheet" href="/assets/style.css?v=29">
 <link rel="stylesheet" href="/assets/viz-theme.css">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -630,14 +630,9 @@
           </div>
         </div>
 
-        <p class="method">Data: U.S. Social Security Administration national baby-name files, 1880-2025, from the checked-in Name Vitals ingest migrations. Top-ten and top-fifty shares are calculated within sex: ranked name counts divided by recorded births for that sex and year. Shannon entropy is calculated across all recorded name counts for a sex/year. Effective names are 2^entropy. SSA suppresses names with fewer than five births in a given year, so the deepest tail remains unobserved.</p>
+        <p class="method">Data: U.S. Social Security Administration national baby-name files, 1880-2025, from the checked-in NobodyNamed ingest migrations. Top-ten and top-fifty shares are calculated within sex: ranked name counts divided by recorded births for that sex and year. Shannon entropy is calculated across all recorded name counts for a sex/year. Effective names are 2^entropy. SSA suppresses names with fewer than five births in a given year, so the deepest tail remains unobserved.</p>
       </section>
     </main>
-
-    <footer>
-      <span>Built as a standalone D3 visualization.</span>
-      <span><a href="/viz/explore.html#diversity-index">See the full exhibit version</a></span>
-    </footer>
   </div>
 
   <div class="tooltip" id="tooltip"></div>
@@ -1206,10 +1201,10 @@
     resizeObserver.observe(document.getElementById("entropy-chart"));
   </script>
 
-<nav class="viz-related" aria-label="More visualizations">More views: <a href="/viz/concentration">Mary's Empire, Measured</a> &middot; <a href="/viz/empire">Mary's Empire</a> &middot; <a href="/viz/">All thirty &rarr;</a></nav>
+<nav class="viz-related" aria-label="More visualizations">More views: <a href="/viz/concentration">Mary's Empire, Measured</a> &middot; <a href="/viz/empire">Mary's Empire</a> &middot; <a href="/viz/">All visualizations &rarr;</a></nav>
 <footer class="site">
   <p>NobodyNamed is a small data project about American first names. Data sourced from Social Security Administration birth records (1880–present).</p>
-  <p><a href="/about">About</a> · <a href="/press">Press</a> · <a href="https://www.ssa.gov/oact/babynames/" target="_blank" rel="noopener">SSA source</a></p>
+  <p><a href="/about">About</a> · <a href="/press">Press</a> · <a href="https://www.ssa.gov/oact/babynames/" target="_blank" rel="noopener">SSA source</a> · <a href="/privacy">Privacy</a></p>
 </footer>
 </body>
 </html>

@@ -131,10 +131,13 @@ function analyze(record) {
   let status;
   if (latest === 0 && lastYear <= yM - 10) status = "extinct";
   else if (peakCount >= 200 && latest > 0 && latest <= peakCount * 0.1) status = "endangered";
-  else if (last5Avg > 0 && prev5Avg > 0 && last5Avg / prev5Avg >= 1.2) status = "rising";
+  else if (latest > 0 && last5Avg > 0 && prev5Avg > 0 && last5Avg / prev5Avg >= 1.2) status = "rising";
   else if (last5Avg > 0 && prev5Avg > 0 && last5Avg / prev5Avg <= 0.8) status = "declining";
   else if (latest === 0) status = "declining";
   else status = "stable";
+  if (typeof record.status === "string" && /^(extinct|endangered|rising|declining|stable)$/.test(record.status)) {
+    status = record.status;
+  }
   const declineFromPeakPct = peakCount ? Math.round(100 * (1 - latest / peakCount)) : 0;
   return { firstYear, lastYear, peakYear, peakCount, latest, total, status, declineFromPeakPct, last5Avg, prev5Avg };
 }
@@ -349,7 +352,7 @@ function renderShareCard(record) {
   }
   ctx.fillStyle = accent;
   ctx.font = "700 28px 'SF Mono', ui-monospace, Menlo, monospace";
-  ctx.fillText("NOBODYNAMED / NAME VITALS", 76, 120);
+  ctx.fillText("NOBODYNAMED", 76, 120);
   ctx.fillStyle = fg;
   ctx.font = "500 162px 'Iowan Old Style', Palatino, Georgia, serif";
   const nameMax = W - 150;

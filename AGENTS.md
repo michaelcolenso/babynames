@@ -51,6 +51,7 @@ Path alias `@nv/shared` maps to `packages/shared/src/` in all apps. Key exports:
 - **`d1-queries.ts`** — Typed D1 query helpers shared by Pages Functions and ingest.
 - **`schema.ts`** — TypeScript types mirroring the D1 schema (`NameRow`, `SearchHit`, API contract types).
 - **`render-name.ts`** — Full-page SSR renderer for `/name/:name` — used by both edge SSR and client hydration.
+- **`viz-payloads.ts`** — Collects/builds the 9 heavy visualization payloads stored in `viz_payloads` (with chunked storage for payloads exceeding `MAX_PAYLOAD_CHUNK_CHARS`).
 - **`spark-blob.ts`** — Encodes yearly counts into a 60-byte normalized BLOB (`encodeSpark`/`decodeSpark`). Stored in `names.spark_blob`, used for landing-page sparklines without fetching full series.
 
 ### D1 Database (`name-vitals`)
@@ -60,25 +61,27 @@ Shared by both apps (same `database_id` in both `wrangler.toml` files). Key tabl
 - **`names`** — ~100k rows, one per (name, sex). Holds all pre-classified metrics + `spark_blob`.
 - **`name_years`** — ~1.9M rows of (name_id, year, count). Sparse — only years with count > 0.
 - **`year_totals`** — Annual total births per sex (~290 rows).
+- **`viz_payloads`** — Precomputed JSON (or manifest + `#0`, `#1`, … chunks) for 9 whole-dataset viz API endpoints.
 - **`meta`** — Singleton key/value store (min/max year, schema version, `data_version` UUID for cache busting, last SSA ETag).
 
 ### Ingest Pipeline
 
-`scheduled()` → ETag check → fetch SSA zip → store in R2 → parse `yob*.txt` files → enqueue row chunks → `queue()` consumer inserts into staging tables → `finalize()` swaps staging → live in one transaction.
+`runIngest()` (uploaded SSA zip in R2 via `/run?r2key=...`, or local dev fetch) → parse `yob*.txt` files → enqueue row chunks → `queue()` consumer inserts into `name_year_raw_staging` → `finalize` staging barrier (`expectedRows` check) → `finalize()` builds `names_staging` / `name_years_staging`, publishes `viz_payloads` & rankings, and swaps staging → live in one transaction. The weekly cron runs analytics/newsletter sweeps since SSA blocks automated Worker downloads directly.
 
 **Zero-downtime swap pattern**: bulk writes go to `names_staging` / `name_years_staging`. At finalize, a single transaction renames staging → live. Indexes are dropped during bulk insert and rebuilt at finalize. The `data_version` UUID in `meta` is updated to bust edge caches.
 
 ### Pages Functions Routing (`apps/web/functions/`)
 
-- `_middleware.ts` — CDN caching wrapper for all functions
-- `api/search.ts` — `GET /api/search?q=` prefix autocomplete (half-open range scan on `name_lower`)
-- `api/name/[name].ts` — `GET /api/name/:name` — full timeseries for both sexes
+- `_middleware.ts` — CDN caching wrapper, security headers, and `.pages.dev` → `nobodynamed.com` canonical redirects
+- `api/search.ts` — `GET /api/search?q=&limit=` prefix autocomplete (range scan on `name_lower`, clamped `limit`)
+- `api/name/[name].ts` — `GET /api/name/:name` — full timeseries + precomputed status/metrics
 - `api/meta.ts` — `GET /api/meta` — home-page aggregates + top-10 per year
-- `api/landing/[kind].ts` — `GET /api/landing/extinct|endangered|rising`
-- `name/[name]/index.ts` — `GET /name/:name/` — server-rendered HTML (replaces 2000+ legacy static files)
+- `api/landing/[kind].ts` — `GET /api/landing/extinct|endangered|rising` (plus `/api/landing/comeback`)
+- `api/blog/admin.ts` — Blog admin endpoint gated behind Cloudflare Access JWT (`Cf-Access-Jwt-Assertion`) or bearer secret on all methods
+- `name/[name]/index.ts` — `GET /name/:name/` — server-rendered HTML (with `?sex=M|F` switcher support)
 
 ### Key Constraints
 
-- SSA publishes new data once per year (typically May). The cron is ETag-gated so weekly runs are cheap.
-- D1 limit: 10 GB. Current usage ~2 GB.
+- SSA publishes new data once per year (typically May) and blocks automated Worker fetches of `ssa.gov`; upload zips to R2 and trigger `/run?r2key=...` via `wrangler dev --remote` (since `workers_dev = false`).
+- D1 limit: 10 GB. Current usage ~2 GB. Keep single D1 statements within bound-variable and row-size limits.
 - `classify()` runs at ingest time and results are stored — API reads never recompute classification.

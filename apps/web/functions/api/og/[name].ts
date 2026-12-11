@@ -5,6 +5,7 @@ import { getMeta, getNameSpark, META_KEYS, decodeSpark } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
 import type { Status, Sex } from "@nv/shared";
 import { svgToPng } from "./_wasm";
+import { safeDecodeURIComponent } from "../../_params";
 
 const STATUS_COLOR: Record<Status, string> = {
   rising: "#067d4a",
@@ -98,7 +99,7 @@ function buildOgSvg(
 <rect width="${W}" height="${H}" fill="#171511"/>
 <rect width="${W}" height="${H}" fill="url(#grain)" opacity="0.45"/>
 <path d="M80 510H1120" stroke="rgba(247,239,225,0.16)"/>
-<text x="80" y="66" font-family="monospace" font-size="17" fill="#d9a56f" letter-spacing="4" font-weight="700">NOBODYNAMED / NAME VITALS</text>
+<text x="80" y="66" font-family="monospace" font-size="17" fill="#d9a56f" letter-spacing="4" font-weight="700">NOBODYNAMED</text>
 <text x="80" y="185" font-family="Georgia,serif" font-size="108" fill="#f7efe1" font-weight="500">${esc(name.toUpperCase())}</text>
 <text x="80" y="229" font-family="Georgia,serif" font-size="24" fill="rgba(247,239,225,0.68)">${esc(sexLabel)} · ${firstYear}–${yM}</text>
 <rect x="80" y="254" width="${pillW}" height="36" rx="18" fill="${esc(color)}"/>
@@ -119,7 +120,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   if (typeof raw !== "string" || !raw) {
     return new Response("missing name", { status: 400 });
   }
-  const nameLower = decodeURIComponent(raw).toLowerCase();
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) {
+    return new Response("bad request", { status: 400 });
+  }
+  const nameLower = decoded.toLowerCase();
 
   const [row, yMStr] = await Promise.all([getNameSpark(ctx.env.DB, nameLower), getMeta(ctx.env.DB, META_KEYS.maxYear)]);
 

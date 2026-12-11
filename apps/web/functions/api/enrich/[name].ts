@@ -1,11 +1,10 @@
 import {
-  getMeta,
   getNameEnrichmentBundle,
-  getNameWithSeries,
-  META_KEYS,
+  getNameSexRows,
   type Sex,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../_params";
 
 export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const name = ctx.params.name;
@@ -17,11 +16,12 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return Response.json({ error: "invalid_sex" }, { status: 400 });
   }
 
-  const nameLower = decodeURIComponent(name).toLowerCase();
-  const [rows, dataVersion] = await Promise.all([
-    getNameWithSeries(ctx.env.DB, nameLower),
-    getMeta(ctx.env.DB, META_KEYS.dataVersion),
-  ]);
+  const decoded = safeDecodeURIComponent(name);
+  if (decoded === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
+  }
+  const nameLower = decoded.toLowerCase();
+  const rows = await getNameSexRows(ctx.env.DB, nameLower);
 
   if (!rows.length) {
     return Response.json(
@@ -33,8 +33,8 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     );
   }
 
-  const sex = (requestedSex || dominantSex(rows)) as Sex;
-  const selected = rows.find((row) => row.row.sex === sex);
+  const sex = (requestedSex || rows[0]!.sex) as Sex;
+  const selected = rows.find((row) => row.sex === sex);
   if (!selected) {
     return Response.json(
       { error: "not_found" },
@@ -48,7 +48,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const bundle = await getNameEnrichmentBundle(ctx.env.DB, nameLower, sex);
 
   return Response.json({
-    name: selected.row.name,
+    name: selected.name,
     nameLower,
     sex,
     profile: bundle.profile,
@@ -59,16 +59,6 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "public, s-maxage=604800, stale-while-revalidate=86400",
-      "X-Cache-Key": `enrich-bundle:${nameLower}:${sex}:${dataVersion ?? "dev"}`,
     },
   });
 };
-
-function dominantSex(rows: Awaited<ReturnType<typeof getNameWithSeries>>): Sex {
-  const totals = rows.map((row) => ({
-    sex: row.row.sex,
-    total: row.series.reduce((sum, point) => sum + point.count, 0),
-  }));
-  totals.sort((a, b) => b.total - a.total);
-  return totals[0]?.sex ?? "F";
-}

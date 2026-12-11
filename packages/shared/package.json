@@ -7,7 +7,6 @@
   "exports": {
     ".": "./src/index.ts",
     "./classify": "./src/classify.ts",
-    "./analyze": "./src/analyze.ts",
     "./render-name": "./src/render-name.ts",
     "./sparkline": "./src/sparkline.ts",
     "./schema": "./src/schema.ts",

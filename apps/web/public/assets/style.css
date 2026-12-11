@@ -1431,7 +1431,9 @@ h3 { font-size: clamp(1.25rem, 2.2vw, 1.8rem); font-weight: 500; margin: 0 0 0.4
   text-transform: uppercase;
   line-height: 0.82;
   margin-bottom: 0.8rem;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 .sex {
   color: var(--muted);
@@ -2347,6 +2349,42 @@ h3 { font-size: clamp(1.25rem, 2.2vw, 1.8rem); font-weight: 500; margin: 0 0 0.4
   header.site .mobile-nav nav a[aria-current="page"] {
     color: var(--ink);
     background: var(--surface-2);
+  }
+  header.site .mobile-nav nav .mobile-search {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0 0 0.35rem;
+    padding: 0.2rem 0.25rem 0.2rem 0.65rem;
+    background: var(--bg);
+    border: 1px solid rgba(var(--ink-rgb), 0.16);
+    border-radius: 999px;
+  }
+  header.site .mobile-nav nav .mobile-search input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0.38rem 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 0.88rem;
+  }
+  header.site .mobile-nav nav .mobile-search input:focus {
+    outline: none;
+  }
+  header.site .mobile-nav nav .mobile-search button {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--surface-2);
+    color: var(--ink-soft);
+    cursor: pointer;
   }
   .search-extras {
     grid-template-columns: 1fr;
@@ -3607,4 +3645,24 @@ h3 { font-size: clamp(1.25rem, 2.2vw, 1.8rem); font-weight: 500; margin: 0 0 0.4
     transition: none !important;
   }
   .dh-family > summary::before { transition: none; }
+}
+
+.dossier-head .sex .sex-switch {
+  display: inline-block;
+  margin-left: 0.55rem;
+  padding: 0.14rem 0.55rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  text-decoration: none;
+  vertical-align: middle;
+}
+.dossier-head .sex .sex-switch:hover {
+  color: var(--ink);
+  border-color: rgba(var(--ink-rgb), 0.35);
+  background: var(--surface-2);
 }

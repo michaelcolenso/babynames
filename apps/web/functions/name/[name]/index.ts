@@ -7,7 +7,7 @@
 
 import {
   classify,
-  enrichName,
+  enrichNameFromSeries,
   getMeta,
   getNameDiaspora,
   getNameDiscoveryClusters,
@@ -27,12 +27,14 @@ import {
   type Sex,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../_params";
 
 export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const raw = ctx.params.name;
   if (typeof raw !== "string" || !raw) return notFound("missing name");
 
-  const decoded = decodeURIComponent(raw);
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) return new Response("bad request", { status: 400 });
 
   // Guard against users pasting placeholder URLs like /name/:name/.
   // Treat these as malformed templates and send them to home.
@@ -45,6 +47,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       },
     });
   }
+
+  const reqUrl = new URL(ctx.request.url);
+  const reqSexRaw = (reqUrl.searchParams.get("sex") ?? "").trim().toUpperCase();
+  const reqSex: Sex | null = reqSexRaw === "M" || reqSexRaw === "F" ? reqSexRaw : null;
 
   const lower = decoded.toLowerCase();
   const [rows, ymStr, yMStr] = await Promise.all([
@@ -59,6 +65,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+        "X-Robots-Tag": "noindex",
       },
     });
   }
@@ -67,12 +74,13 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   // single hop. The middleware deliberately skips trailing-slash redirects
   // for /name/<x> so lowercase requests don't bounce twice.
   const canonicalName = rows[0]!.row.name;
-  const requestPath = new URL(ctx.request.url).pathname;
+  const requestPath = reqUrl.pathname;
   if (canonicalName !== decoded || !requestPath.endsWith("/")) {
+    const tail = reqSex ? `?sex=${reqSex}` : "";
     return new Response(null, {
       status: 301,
       headers: {
-        Location: `/name/${encodeURIComponent(canonicalName)}/`,
+        Location: `/name/${encodeURIComponent(canonicalName)}/${tail}`,
         "Cache-Control": "public, s-maxage=86400",
       },
     });
@@ -96,7 +104,8 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const m = bySex.get("M");
   const f = bySex.get("F");
   const total = (rec: NameRecord | undefined) => (rec ? Object.values(rec.series).reduce((a, b) => a + b, 0) : 0);
-  const primary = total(m) >= total(f) ? (m ?? f!) : (f ?? m!);
+  const dominant = total(m) >= total(f) ? (m ?? f!) : (f ?? m!);
+  const primary = reqSex && bySex.has(reqSex) ? bySex.get(reqSex)! : dominant;
   const other = primary.sex === "M" ? f : m;
 
   const record: NameRecord = {
@@ -105,7 +114,8 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   };
   const cls = classify({ series: record.series, yM: record.yM })!;
   const primaryRow = rows.find((r) => r.row.sex === primary.sex) ?? rows[0]!;
-  const [relatedNames, discovery, peerNames, yearTotals, enrichment, enrichmentBundle, diaspora, strongholds, hasShadow, latestRank] = await Promise.all([
+  const enrichment = enrichNameFromSeries(primaryRow.row.name, primaryRow.row.sex, primaryRow.series, record.yM);
+  const [relatedNames, discovery, peerNames, yearTotals, enrichmentBundle, diaspora, strongholds, hasShadow, latestRank] = await Promise.all([
     listRelatedNames(ctx.env.DB, lower, primaryRow.row.sex, primaryRow.row.status, primaryRow.row.peak_year, 6),
     getNameDiscoveryClusters(ctx.env.DB, {
       currentNameLower: lower,
@@ -116,7 +126,6 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     }),
     getTopNamesForYear(ctx.env.DB, cls.peakYear, 5).catch(() => []),
     getYearTotalsForYears(ctx.env.DB, primaryRow.row.sex, [cls.peakYear, record.yM]).catch(() => []),
-    enrichName(ctx.env.DB, record.name, record.sex).catch(() => null),
     getNameEnrichmentBundle(ctx.env.DB, lower, primaryRow.row.sex).catch(() => null),
     getNameDiaspora(ctx.env.DB, lower, primaryRow.row.sex).catch(() => null),
     getNameStrongholds(ctx.env.DB, lower, primaryRow.row.sex).catch(() => []),
@@ -128,9 +137,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       .catch(() => false),
     getNameRankForYear(ctx.env.DB, record.name, primaryRow.row.sex, record.yM).catch(() => null),
   ]);
-  const url = new URL(ctx.request.url);
-  const canonical = `${url.origin}/name/${encodeURIComponent(record.name)}/`;
+  const canonical = `${reqUrl.origin}/name/${encodeURIComponent(record.name)}/`;
   const indexable = isIndexableName(rows.map((r) => r.row));
+  const nonDominantSex = primary.sex !== dominant.sex;
+  const noindex = !indexable || nonDominantSex;
 
   const html = renderFullPage(record, cls, {
     canonical,
@@ -145,14 +155,15 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     affiliateTag: ctx.env.AMAZON_ASSOCIATES_TAG,
     hasShadow,
     latestRank,
-    noindex: !indexable,
+    dominantSex: dominant.sex,
+    noindex,
   });
   return new Response(html, {
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
       Link: `<${canonical}>; rel="canonical"`,
-      ...(indexable ? {} : { "X-Robots-Tag": "noindex, follow" }),
+      ...(noindex ? { "X-Robots-Tag": "noindex, follow" } : {}),
     },
   });
 };
@@ -177,6 +188,7 @@ function renderNotFoundPage(name: string): string {
     title: `${safe} — not found | NobodyNamed`,
     description: "That name is not in the SSA file. It may have been given to fewer than five babies a year, recorded with another spelling, or never issued through the baby-name dataset.",
     canonical: `https://nobodynamed.com/name/${encodeURIComponent(name)}/`,
+    headExtras: '<meta name="robots" content="noindex">',
     body: `
 <div class="report">
   <div class="section-label">404</div>

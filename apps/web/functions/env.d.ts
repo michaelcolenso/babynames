@@ -9,7 +9,6 @@ declare module "*.wasm" {
 declare namespace Cloudflare {
   interface Env {
     DB: D1Database;
-    ENRICH_WORKER: Fetcher /* name-vitals-ingest */;
   }
 }
 

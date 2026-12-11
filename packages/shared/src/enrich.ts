@@ -229,6 +229,30 @@ function generateSnippet(
   }
 }
 
+export function enrichNameFromSeries(
+  name: string,
+  sex: Sex,
+  series: { year: number; count: number }[],
+  yM: number,
+): EnrichResult {
+  if (!series.length) {
+    return {
+      name,
+      sex,
+      snippet: `${name} does not appear in SSA records.`,
+      sources: [{ id: "ssa", label: "SSA naming records" }],
+    };
+  }
+  const { shape, details } = computeShape(series, yM);
+  const snippet = generateSnippet(name, sex, series, yM, shape, details);
+  return {
+    name,
+    sex,
+    snippet,
+    sources: [{ id: "ssa", label: "SSA naming records" }],
+  };
+}
+
 export async function enrichName(
   db: D1Database,
   name: string,
@@ -285,15 +309,8 @@ export async function enrichName(
   }
 
   const series = selectedRows.map((r) => ({ year: r.year, count: r.count }));
-  const { shape, details } = computeShape(series, yM);
-  const snippet = generateSnippet(normalized, selectedSex, series, yM, shape, details);
-
-  return {
-    name: normalized,
-    sex: selectedSex,
-    snippet,
-    sources: [{ id: "ssa", label: "SSA naming records" }],
-  };
+  const displayName = selectedRows[0]?.name ?? normalized;
+  return enrichNameFromSeries(displayName, selectedSex, series, yM);
 }
 
 function fmt(n: number | undefined): string {

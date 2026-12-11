@@ -19,6 +19,7 @@ export const onRequestGet: PagesFunction<Env, "slug"> = async (ctx) => {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+        "X-Robots-Tag": "noindex",
       },
     });
   }
@@ -49,12 +50,12 @@ function withoutBody(response: Response): Response {
 }
 
 function renderNotFound(slug: string): string {
-  const safe = slug.replace(/[<>&"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" })[c]!);
   return pageShell({
     title: "Post not found — Namecalling",
     description: "No blog post with that address.",
-    canonical: `https://nobodynamed.com/blog/${safe}/`,
+    canonical: `https://nobodynamed.com/blog/${encodeURIComponent(slug)}/`,
     currentPath: "/blog",
+    headExtras: '<meta name="robots" content="noindex">',
     body: `
   <h1>Post not found</h1>
   <p class="lede">No blog post with that address.</p>

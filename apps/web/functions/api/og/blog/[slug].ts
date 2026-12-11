@@ -5,6 +5,7 @@ import { getBlogPost } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
 import type { BlogPost } from "@nv/shared";
 import { svgToPng } from "../_wasm";
+import { safeDecodeURIComponent } from "../../../_params";
 
 function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -112,8 +113,12 @@ export const onRequestGet: PagesFunction<Env, "slug"> = async (ctx) => {
   if (typeof raw !== "string" || !raw) {
     return new Response("missing slug", { status: 400 });
   }
+  const decoded = safeDecodeURIComponent(raw);
+  if (decoded === null) {
+    return new Response("bad request", { status: 400 });
+  }
 
-  const post = await getBlogPost(ctx.env.DB, decodeURIComponent(raw));
+  const post = await getBlogPost(ctx.env.DB, decoded);
   if (!post) {
     return new Response("not found", { status: 404 });
   }

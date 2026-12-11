@@ -23,6 +23,7 @@ import {
   META_KEYS,
 } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { safeDecodeURIComponent } from "../../../_params";
 
 // Same trajectory-similarity approach as /api/twin/:name (cosine similarity
 // over normalized spark_blob vectors) — the premium report claims
@@ -93,7 +94,7 @@ function paymentRequired(payTo: string, resource: string): PaymentRequirements {
 function paymentRequiredResponse(status: number, error: string, requirements: PaymentRequirements) {
   return Response.json(
     { x402Version: X402_VERSION, error, accepts: [requirements] },
-    { status },
+    { status, headers: { "Cache-Control": "no-store" } },
   );
 }
 
@@ -112,6 +113,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const rawName = ctx.params.name;
   if (typeof rawName !== "string" || !rawName) {
     return new Response("missing name", { status: 400 });
+  }
+  const decodedName = safeDecodeURIComponent(rawName);
+  if (decodedName === null) {
+    return Response.json({ error: "invalid_encoding" }, { status: 400 });
   }
 
   const url = new URL(ctx.request.url);
@@ -143,7 +148,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: facilitatorBody,
+      signal: AbortSignal.timeout(10_000),
     });
+    if (!verifyRes.ok) {
+      return paymentRequiredResponse(402, "Payment verification failed", requirements);
+    }
     verify = await verifyRes.json();
   } catch {
     return paymentRequiredResponse(402, "Payment verification failed", requirements);
@@ -153,7 +162,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return paymentRequiredResponse(402, verify.invalidReason || "Payment invalid", requirements);
   }
 
-  const lower = decodeURIComponent(rawName).toLowerCase();
+  const lower = decodedName.toLowerCase();
   const [rows, dataVersion] = await Promise.all([
     getNameWithSeries(ctx.env.DB, lower),
     getMeta(ctx.env.DB, META_KEYS.dataVersion),
@@ -162,7 +171,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const allSparks = await getCachedNameSparks(ctx.env.DB, dataVersion ?? "dev");
+  const allSparks = await getCachedNameSparks(ctx.env.DB, dataVersion ?? "dev", ctx.waitUntil.bind(ctx));
 
   const report = await Promise.all(
     rows.map(async ({ row, series }) => {
@@ -197,7 +206,11 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: facilitatorBody,
+      signal: AbortSignal.timeout(10_000),
     });
+    if (!settleRes.ok) {
+      return paymentRequiredResponse(402, "Payment settlement failed", requirements);
+    }
     settle = await settleRes.json();
   } catch {
     return paymentRequiredResponse(402, "Payment settlement failed", requirements);
@@ -207,7 +220,10 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return paymentRequiredResponse(402, settle.errorReason || "Payment settlement failed", requirements);
   }
 
-  const headers = new Headers({ "Content-Type": "application/json; charset=utf-8" });
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store, private",
+  });
   headers.set("X-PAYMENT-RESPONSE", btoa(JSON.stringify(settle)));
 
   return new Response(JSON.stringify({ name: lower, records: report }), { status: 200, headers });

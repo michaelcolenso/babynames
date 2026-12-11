@@ -125,6 +125,25 @@ export async function listIndexableNames(db: D1Database, limit = 49_900, offset 
   return r.results ?? [];
 }
 
+export interface NameSexSummary {
+  name: string;
+  sex: Sex;
+  total_count: number;
+}
+
+export async function getNameSexRows(db: D1Database, nameLower: string): Promise<NameSexSummary[]> {
+  const r = await db
+    .prepare(
+      `SELECT name, sex, total_count
+         FROM names
+        WHERE name_lower = ?1
+        ORDER BY total_count DESC`,
+    )
+    .bind(nameLower)
+    .all<NameSexSummary>();
+  return r.results ?? [];
+}
+
 export interface NameWithSeries {
   row: NameRow;
   series: { year: number; count: number }[];
@@ -1034,7 +1053,11 @@ export interface DecodedSparkRow {
 
 // Cached variant of listNameSparks. Stores decoded sparks in caches.default
 // keyed by dataVersion so repeated twin lookups skip the D1 scan.
-export async function getCachedNameSparks(db: D1Database, dataVersion: string): Promise<DecodedSparkRow[]> {
+export async function getCachedNameSparks(
+  db: D1Database,
+  dataVersion: string,
+  waitUntil?: (p: Promise<unknown>) => void,
+): Promise<DecodedSparkRow[]> {
   const cache = caches.default;
   const cacheKey = new Request(`https://internal/sparks/${dataVersion}`);
   const cached = await cache.match(cacheKey);
@@ -1050,7 +1073,7 @@ export async function getCachedNameSparks(db: D1Database, dataVersion: string): 
     decoded.push({ name: r.name, sex: r.sex, spark: decodeSpark(r.spark_blob) });
   }
 
-  await cache.put(
+  const putPromise = cache.put(
     cacheKey,
     new Response(JSON.stringify(decoded), {
       headers: {
@@ -1059,6 +1082,8 @@ export async function getCachedNameSparks(db: D1Database, dataVersion: string): 
       },
     }),
   );
+  if (waitUntil) waitUntil(putPromise);
+  else await putPromise;
   return decoded;
 }
 

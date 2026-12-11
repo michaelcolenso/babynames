@@ -4,7 +4,6 @@
 declare namespace Cloudflare {
 	interface Env {
 		DB: D1Database;
-		ENRICH_WORKER: Fetcher /* name-vitals-ingest */;
 	}
 }
 interface Env extends Cloudflare.Env {}

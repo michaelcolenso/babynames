@@ -1,8 +1,8 @@
 // GET /api/living-treemap?limit=500&sex=F|M|all
 // Returns the top names by estimated living population for the treemap viz.
 
-import { getMeta, META_KEYS } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { parseClampedInt } from "../_params";
 
 interface TreemapRow {
   name: string;
@@ -16,7 +16,7 @@ interface TreemapRow {
 
 export const onRequestGet: PagesFunction<Env> = async (ctx) => {
   const url = new URL(ctx.request.url);
-  const limit = Math.min(Number(url.searchParams.get("limit")) || 300, 1000);
+  const limit = parseClampedInt(url.searchParams.get("limit"), 300, 1, 1000);
   const sexFilter = (url.searchParams.get("sex") ?? "all").toUpperCase();
 
   let whereClause = "";

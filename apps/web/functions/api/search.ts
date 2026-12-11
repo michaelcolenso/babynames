@@ -5,11 +5,12 @@
 
 import { searchByPrefix } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
+import { parseClampedInt } from "../_params";
 
 export const onRequestGet: PagesFunction<Env> = async (ctx) => {
   const url = new URL(ctx.request.url);
   const q = (url.searchParams.get("q") ?? "").trim();
-  const limit = Math.max(1, Math.min(25, Number(url.searchParams.get("limit") ?? 10)));
+  const limit = parseClampedInt(url.searchParams.get("limit"), 10, 1, 25);
   if (q.length < 2) {
     return Response.json({ q, results: [] }, {
       headers: {

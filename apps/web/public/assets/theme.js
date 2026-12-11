@@ -59,6 +59,37 @@
       buttons[i].addEventListener("click", toggle);
     }
     updateButtons();
+
+    var navGroups = Array.prototype.slice.call(document.querySelectorAll("header.site details.nav-group"));
+    if (navGroups.length) {
+      navGroups.forEach(function (group) {
+        group.addEventListener("toggle", function () {
+          if (!group.open) return;
+          navGroups.forEach(function (other) {
+            if (other !== group && other.open) other.open = false;
+          });
+        });
+      });
+      document.addEventListener("click", function (e) {
+        if (e.target && e.target.closest && e.target.closest("header.site details.nav-group")) return;
+        navGroups.forEach(function (group) {
+          if (group.open) group.open = false;
+        });
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape") return;
+        var activeEl = document.activeElement;
+        navGroups.forEach(function (group) {
+          if (!group.open) return;
+          var hadFocus = activeEl && group.contains(activeEl);
+          group.open = false;
+          if (hadFocus) {
+            var summary = group.querySelector("summary");
+            if (summary && typeof summary.focus === "function") summary.focus();
+          }
+        });
+      });
+    }
   });
 
   window.NameVitalsTheme = { toggle: toggle, apply: apply, currentEffective: currentEffective };

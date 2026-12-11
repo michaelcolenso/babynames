@@ -15,10 +15,18 @@ import {
   buildSuffixWaves,
   buildNameSurvival,
   buildDecadesSummary,
+  buildGenderCrossings,
+  buildNameUniverse,
+  buildPhonemeFamilies,
+  buildPeakSpeed,
   collectTerminalLetters,
   collectSuffixWaves,
   collectNameSurvival,
   collectDecadesSummary,
+  collectGenderCrossings,
+  collectNameUniverse,
+  collectPhonemeFamilies,
+  collectPeakSpeed,
   computeVizPayload,
   readVizPayload,
   writeVizPayload,
@@ -77,6 +85,7 @@ function seed(): SqliteDb {
       id INTEGER PRIMARY KEY, name TEXT NOT NULL, name_lower TEXT NOT NULL,
       sex TEXT NOT NULL, first_year INTEGER NOT NULL, last_year INTEGER,
       peak_year INTEGER, peak_count INTEGER, total_count INTEGER,
+      status TEXT NOT NULL DEFAULT 'stable',
       spark_blob BLOB,
       UNIQUE(name, sex));
     CREATE TABLE name_years (
@@ -274,4 +283,63 @@ test("getCachedNameSparks stores responses with a Cache-Control max-age header",
       (globalThis as { caches: unknown }).caches = prevCaches;
     }
   }
+});
+
+test("chunked viz_payloads round-trip, revalidate, fall back if incomplete, and clean up stale chunks", { skip }, async () => {
+  const sqlite = seed();
+  const db = makeDb(sqlite);
+  const large = { ym: 1880, yM: 2025, names: Array.from({ length: 12 }, (_, i) => ({ n: `Name${i}`, s: "F", fy: 2000, py: 2001, pc: 100, st: "s" })) };
+
+  await writeVizPayload(db, "name-universe", large, "v1", 80);
+  const chunkRows = sqlite
+    .prepare("SELECT key FROM viz_payloads WHERE key LIKE 'name-universe%' ORDER BY key")
+    .all() as { key: string }[];
+  assert.ok(chunkRows.length > 2, "expected manifest plus multiple chunks");
+  assert.deepEqual(await readVizPayload(db, "name-universe", "v1"), large);
+
+  await revalidateVizPayloads(db, "v1", "v2");
+  assert.deepEqual(await readVizPayload(db, "name-universe", "v2"), large);
+
+  // Removing a chunk forces fallback (null) instead of returning corrupt JSON.
+  sqlite.prepare("DELETE FROM viz_payloads WHERE key = 'name-universe#1'").run();
+  assert.equal(await readVizPayload(db, "name-universe", "v2"), null);
+
+  // Overwriting with an unchunked payload removes leftover chunks.
+  await writeVizPayload(db, "name-universe", { ym: 1880, yM: 2025, names: [] }, "v3", 80);
+  const after = sqlite
+    .prepare("SELECT key FROM viz_payloads WHERE key LIKE 'name-universe%'")
+    .all() as { key: string }[];
+  assert.deepEqual(after.map((r) => r.key), ["name-universe"]);
+});
+
+test("gender-crossings, name-universe, phoneme-families, and peak-speed match response contracts", { skip }, async () => {
+  const sqlite = seed();
+  sqlite.exec(`
+    INSERT INTO names (id, name, name_lower, sex, first_year, last_year, peak_year, peak_count, total_count, status) VALUES
+      (5,'Jordan','jordan','M',1990,2001,1995,400,600,'stable'),
+      (6,'Jordan','jordan','F',1990,2001,2001,500,700,'rising'),
+      (7,'Kaden','kaden','M',1990,2001,1995,800,1500,'declining'),
+      (8,'Braden','braden','M',1990,2001,1998,900,1800,'stable'),
+      (9,'Jaden','jaden','M',1990,2001,2000,700,1400,'rising');
+    INSERT INTO name_years (name_id, year, count) VALUES
+      (5,1990,500),(5,2001,100),(6,1990,100),(6,2001,600);
+  `);
+  const db = makeDb(sqlite);
+
+  const crossings = buildGenderCrossings(await collectGenderCrossings(db), 1880, 2001);
+  assert.equal(crossings.names.length, 1);
+  assert.equal(crossings.names[0]!.name, "Jordan");
+  assert.equal(crossings.names[0]!.crossingYear, 2001);
+  assert.equal(crossings.names[0]!.direction, "M→F");
+
+  const universe = buildNameUniverse(await collectNameUniverse(db), 1880, 2001);
+  assert.equal(universe.names[0]!.n, "Ava");
+  assert.equal(universe.names[0]!.st, "s");
+
+  const families = buildPhonemeFamilies(await collectPhonemeFamilies(db), 1880, 2001);
+  assert.ok(families.families.some((f) => f.key === "DEN" && f.names.length === 3));
+
+  const peakSpeed = buildPeakSpeed(await collectPeakSpeed(db, 2006), 1880, 2006);
+  assert.ok(peakSpeed.names.some((n) => n.name === "Braden" && n.yearsToPeak === 8 && n.debutDecade === 1990));
+  assert.ok(peakSpeed.decades.some((d) => d.decade === 1990 && d.sex === "M"));
 });

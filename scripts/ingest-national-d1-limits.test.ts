@@ -293,14 +293,24 @@ test("finalize: staging is swapped onto live and re-created empty, and the run p
   assert.ok(count(sqlite, "name_rankings_by_year") > 0, "rankings were rebuilt");
 
   // publishVizPayloads is best-effort inside finalize (it logs and carries on),
-  // so check that it actually wrote all five under the limits.
+  // so check that it actually wrote all nine under the limits.
   const viz = sqlite.prepare("SELECT key, source_version FROM viz_payloads ORDER BY key").all() as {
     key: string;
     source_version: string;
   }[];
   assert.deepEqual(
     viz.map((v) => v.key),
-    ["concentration", "decades-summary", "name-survival", "suffix-waves", "terminal-letters"],
+    [
+      "concentration",
+      "decades-summary",
+      "gender-crossings",
+      "name-survival",
+      "name-universe",
+      "peak-speed",
+      "phoneme-families",
+      "suffix-waves",
+      "terminal-letters",
+    ],
   );
   for (const v of viz) assert.equal(v.source_version, DATA_VERSION, v.key);
 

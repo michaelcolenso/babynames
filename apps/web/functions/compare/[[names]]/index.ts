@@ -8,6 +8,7 @@ import { getMeta, META_KEYS } from "@nv/shared";
 import type { NameRecord, Sex } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { getNameWithSeries } from "@nv/shared";
+import { safeDecodeURIComponent } from "../../_params";
 
 const MAX_COMPARE = 3;
 
@@ -18,9 +19,14 @@ export const onRequestGet: PagesFunction<Env, "names"> = async (ctx) => {
     return new Response("missing names", { status: 400 });
   }
 
-  const requested = raw
+  const decodedParts = raw
     .split(/[,+/]|-vs-/i)
-    .map((n) => decodeURIComponent(n).trim())
+    .map((n) => safeDecodeURIComponent(n));
+  if (decodedParts.some((n) => n === null)) {
+    return new Response("bad request", { status: 400 });
+  }
+  const requested = (decodedParts as string[])
+    .map((n) => n.trim())
     .filter(Boolean)
     .slice(0, MAX_COMPARE);
 

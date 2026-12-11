@@ -74,24 +74,27 @@ function authError(): Response {
 }
 
 export const onRequestGet: PagesFunction<Env> = async (ctx) => {
+  if (!(await isAuthed(ctx))) return authError();
   const url = new URL(ctx.request.url);
 
   if (url.searchParams.has("list")) {
-    if (!(await isAuthed(ctx))) return authError();
     const posts = await listAllBlogPostsAdmin(ctx.env.DB);
-    return Response.json(posts, { headers: { "Cache-Control": "no-store" } });
+    return Response.json(posts, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
   }
 
   const loadSlug = url.searchParams.get("load");
   if (loadSlug) {
-    if (!(await isAuthed(ctx))) return authError();
     const post = await getBlogPostAdmin(ctx.env.DB, loadSlug);
-    if (!post) return Response.json({ error: "not_found" }, { status: 404 });
-    return Response.json(post, { headers: { "Cache-Control": "no-store" } });
+    if (!post) return Response.json({ error: "not_found" }, { status: 404, headers: { "Cache-Control": "no-store" } });
+    return Response.json(post, { headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" } });
   }
 
   return new Response(adminHtml, {
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
   });
 };
 
@@ -156,9 +159,10 @@ const adminHtml = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Blog Admin — NobodyNamed</title>
-<link rel="stylesheet" href="/assets/style.css">
-<script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
+<link rel="stylesheet" href="/assets/style.css?v=29">
+<script src="/assets/vendor/marked.v12.0.2.min.js" integrity="sha384-/TQbtLCAerC3jgaim+N78RZSDYV7ryeoBCVqTuzRrFec2akfBkHS7ACQ3PQhvMVi" crossorigin="anonymous"></script>
 <style>
   *, *::before, *::after { box-sizing: border-box; }
   body { margin: 0; height: 100vh; overflow: hidden; }

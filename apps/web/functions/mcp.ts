@@ -51,11 +51,11 @@ const TOOLS = [
   },
   {
     name: "get_year_names",
-    description: "Returns the top baby names for a given birth year (1880–2025).",
+    description: "Returns the top baby names for a given birth year (1880–present).",
     inputSchema: {
       type: "object",
       properties: {
-        year: { type: "integer", minimum: 1880, maximum: 2025, description: "Birth year" },
+        year: { type: "integer", minimum: 1880, description: "Birth year" },
       },
       required: ["year"],
     },
@@ -162,16 +162,24 @@ const TOOLS = [
 
 // Fetches a REST endpoint and throws when it responds with a non-2xx status,
 // so tools/call surfaces the failure via isError instead of returning a 404
-// error body as if it were a successful result.
+// error body as if it were a successful result. Also handles non-JSON error
+// bodies (such as plain-text 400 validation errors) without crashing JSON.parse.
 async function fetchJson(url: string): Promise<unknown> {
   const res = await fetch(url);
-  const body = await res.json();
+  const contentType = res.headers.get("content-type") ?? "";
+  const isJson = contentType.toLowerCase().includes("application/json");
+  const body: unknown = isJson ? await res.json() : await res.text();
   if (!res.ok) {
     const message =
       body && typeof body === "object" && "error" in body
         ? String((body as { error: unknown }).error)
-        : `Request failed with status ${res.status}`;
+        : typeof body === "string" && body.trim()
+          ? `${res.status}: ${body.trim().slice(0, 200)}`
+          : `Request failed with status ${res.status}`;
     throw new Error(message);
+  }
+  if (!isJson) {
+    throw new Error(`Expected JSON response, got ${contentType || "unknown"}`);
   }
   return body;
 }
