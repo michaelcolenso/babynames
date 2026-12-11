@@ -70,7 +70,7 @@ const STATIC_ROUTES: IndexableRoute[] = [
   { path: "/viz/", family: "visualization", priority: 0.6 },
   ...[
     "explore", "nobody-named-2025", "debut-of-the-year", "concentration", "constellations", "crossings", "empire", "fossil",
-    "gallery", "graveyard", "heartbeats", "heatwave", "kehlani-effect", "living-treemap", "nameprint", "naming-diversity-index", "peak-speed",
+    "after-the-storm", "gallery", "graveyard", "heartbeats", "heatwave", "kehlani-effect", "living-treemap", "nameprint", "naming-diversity-index", "peak-speed",
     "suffix-waves", "surge", "survival", "tenure", "terminal-letters", "velocity", "wavefront",
   ].map((slug): IndexableRoute => ({ path: `/viz/${slug}`, family: "visualization", priority: 0.5 })),
   ...["millennial-names", "gen-z-names", "classic-names", "future-grandparent-names"].map((slug): IndexableRoute => ({ path: `/${slug}`, family: "static", priority: 0.5 })),

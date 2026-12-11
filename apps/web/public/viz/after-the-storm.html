@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After the Storm — Hurricane names and U.S. births · NobodyNamed</title>
+<meta name="description" content="Follow eight Atlantic hurricanes and see how often U.S. parents chose each name before and after the storm. Explore annual birth counts and rates from Social Security records.">
+<link rel="canonical" href="https://nobodynamed.com/viz/after-the-storm">
+<meta property="og:title" content="After the Storm — NobodyNamed">
+<meta property="og:image" content="https://nobodynamed.com/assets/viz-thumbs/after-the-storm.jpg">
+<meta name="theme-color" content="#081821">
+<link rel="icon" href="/favicon.svg">
+<style>
+:root {
+  color-scheme:dark;
+  --sea:#081821;
+  --paper:#faf4e8;
+  --aqua:#76dfd1;
+  --peach:#ff9b77;
+  --soft:#adbec5;
+  --rule:#ffffff25;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --serif:"Iowan Old Style",Georgia,"Times New Roman",serif;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--sea);color:var(--paper);font:16px/1.5 "Avenir Next",system-ui,sans-serif}
+h1,h2,p,figure {margin:0}
+h1,h2 {font-family:var(--serif);font-weight:400;line-height:1.06}
+h2 {font-size:clamp(28px,2.6vw,40px);letter-spacing:-.035em}
+a {color:inherit;text-underline-offset:4px}
+button,select {font:inherit;color:inherit;cursor:pointer}
+button {padding:0;border:0;background:none}
+:focus-visible {outline:2px solid var(--aqua);outline-offset:4px}
+.wrap {width:min(88%,1260px);margin:auto}
+header {border-bottom:1px solid var(--rule)}
+nav,nav a,nav button,.controls,.replay,.heading,.switch,.stat,footer {display:flex;align-items:center}
+nav {height:68px;gap:24px;font-size:14px}
+nav a {text-decoration:none}
+nav img {width:174px;margin-right:-14px}
+nav .gallery {border-left:1px solid #ffffff38;padding-left:22px;color:var(--soft)}
+nav button,nav .info {gap:8px}
+nav .info {margin-left:auto;color:var(--soft)}
+nav svg,.controls svg,.replay svg {fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;width:18px;height:18px}
+nav a:hover,nav button:hover,nav .info:hover,footer a:hover {color:var(--aqua)}
+.hero {position:relative;isolation:isolate}
+.hero .wrap {pointer-events:none}
+.intro {padding:clamp(40px,4.4vw,67px) 0 40px;position:relative;width:fit-content;pointer-events:none}
+.eyebrow {font:12px/1.4 var(--mono);color:var(--aqua);text-transform:uppercase;letter-spacing:.15em;display:flex;align-items:center;gap:12px}
+.eyebrow::before {content:"";width:30px;height:1px;background:currentColor}
+h1 {font-size:clamp(60px,6.8vw,106px);letter-spacing:-.058em;margin:10px 0 12px}
+em {color:var(--peach);font-weight:400}
+.lede {color:#c3d1d6;max-width:415px;font-size:clamp(16px,1.3vw,19px);line-height:1.55;text-wrap:balance}
+.controls {gap:10px;margin:28px 0 24px;pointer-events:auto;width:fit-content}
+.chooser,.controls button,.replay,.switch {border:1px solid #b8dcea4a;border-radius:999px;background:#0d2430d9}
+.chooser,.controls button {display:flex;align-items:center;justify-content:center;height:48px}
+.chooser {position:relative;gap:10px;padding:0 17px;font-size:17px}
+.chooser .cyclone {color:var(--peach);width:22px;height:22px}
+#stormYear {color:var(--soft);font:14px var(--mono);margin-right:10px}
+#stormName {font-weight:600}
+.chooser select {position:absolute;inset:0;opacity:0;width:100%;border-radius:inherit}
+.chooser:focus-within {outline:2px solid var(--aqua);outline-offset:3px}
+.controls button {width:48px}
+.controls button:hover,.chooser:hover,.replay:hover {background:#203f49;border-color:var(--aqua)}
+.stat {gap:18px}
+#delta {font:clamp(46px,4.5vw,70px)/1 var(--serif);letter-spacing:-.05em;color:var(--peach)}
+#detail {font-size:14px;line-height:1.55;color:var(--soft)}
+#detail strong {color:var(--paper);font-weight:500}
+.map {position:absolute;inset:0 0 0 auto;width:min(72%,calc(50% + 340px));z-index:-1;overflow:hidden}
+.map canvas {position:absolute;inset:0;width:100%;height:100%;mask-image:linear-gradient(to right,transparent,#000 36%)}
+.map::after {content:"";position:absolute;inset:0;background:linear-gradient(transparent 76%,var(--sea));pointer-events:none}
+.map-tools {position:absolute;right:max(6vw,calc(50vw - 630px));bottom:26px;z-index:1;display:flex;align-items:center;gap:16px}
+#fix {font:12px var(--mono);color:#d6e4e6;text-shadow:0 1px 4px #000;white-space:nowrap}
+.replay {padding:9px 15px;gap:7px;font-size:13px;font-weight:500}
+.replay svg {width:14px;fill:currentColor}
+.chart,.compare,footer {border-top:1px solid var(--rule);padding:28px 0 32px}
+.heading,footer {justify-content:space-between;gap:16px}
+.heading p,.compare p {color:var(--soft);font-size:14px;margin-top:7px}
+.switch {display:flex;padding:4px;font-size:13px}
+.switch button {padding:7px 16px;border-radius:40px;color:#bed0d7}
+.switch [aria-pressed="true"] {background:#dcebe6;color:#0b222a;font-weight:600}
+.plot {height:clamp(230px,19vw,295px);margin-top:12px;position:relative}
+.plot svg {width:100%;height:100%;display:block;touch-action:pan-y;cursor:crosshair;overflow:visible}
+.plot text {font:12px var(--mono);fill:#a3bac4}
+.plot .mark {fill:var(--paper);font-size:13px;font-weight:bold}
+#tip {position:absolute;pointer-events:none;transform:translateX(-50%);font:13px var(--mono);background:var(--paper);color:#0c202a;padding:8px 12px;border-radius:5px;white-space:nowrap;box-shadow:0 3px 18px #0014}
+#tip[hidden] {display:none}
+figcaption {font-size:14px;color:#bdcdd3;max-width:80ch;margin-top:12px}
+.compare {padding-top:36px}
+#others {margin-top:26px;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+#others button {border:1px solid var(--rule);border-radius:10px;padding:18px;display:grid;grid-template-columns:1fr auto;align-items:center;text-align:left;background:#0d202b;gap:12px}
+#others button:is(:hover,[aria-pressed=true]) {border-color:var(--aqua);background:#102d37}
+#others span {font:24px var(--serif);letter-spacing:-.025em}
+#others small {color:var(--soft);font:13px var(--mono)}
+#others b {font:16px var(--mono);text-align:right}
+#others svg {width:100%;height:55px}
+footer {color:var(--soft);font-size:13px}
+dialog {max-width:min(530px,90%);border:1px solid #43606d;background:#0e2631;color:var(--paper);border-radius:14px;padding:32px;line-height:1.6}
+dialog::backdrop {background:#020911c9}
+dialog p {margin-top:16px;color:#d7e1e3;font-size:15px}
+dialog a {color:var(--aqua)}
+dialog button {float:right;font-size:28px;line-height:1;width:32px}
+@media(max-width:1000px) {
+  .wrap {width:91%}
+  .lede {width:360px}
+  .map {width:68%}
+  .map-tools {right:4.5vw}
+  #others {grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:760px) {
+  .wrap {width:89%}
+  nav {gap:14px;height:56px;font-size:13px}
+  nav img {width:143px}
+  nav .info span {display:none}
+  nav .gallery {padding-left:12px}
+  .intro {width:100%;padding:28px 0 0}
+  .eyebrow {font-size:10px}
+  h1 {font-size:clamp(43px,12.5vw,76px);margin:9px 0}
+  .lede {width:100%;max-width:460px;font-size:15px}
+  .controls {margin:20px 0;gap:8px}
+  .chooser,.controls button {height:43px}
+  .controls button {width:43px}
+  .chooser {padding:0 13px;gap:8px;font-size:16px}
+  #stormYear {margin-right:2px}
+  .map {position:relative;width:100%;height:clamp(290px,76vw,390px)}
+  .map canvas {mask-image:linear-gradient(transparent,#000 16%)}
+  .map-tools {bottom:14px;left:5.5%;right:5.5%;justify-content:space-between;gap:4px}
+  #fix {font-size:11px}
+  .replay {font-size:12px;padding:9px 11px}
+  #delta {font-size:46px}
+  #detail {font-size:13px}
+  .heading {align-items:flex-start;flex-wrap:wrap;gap:12px}
+  .chart {padding-top:22px}
+  .plot {margin-top:4px}
+  .plot text,.plot .mark {font-size:11px}
+  #others {gap:9px}
+  #others button {padding:12px;gap:6px}
+  #others span {font-size:21px}
+  #others small,#others b {font-size:12px}
+  #others svg {grid-column:1/-1;height:38px}
+  #others b {grid-column:2;grid-row:1}
+  #others small {grid-column:1;grid-row:2}
+  footer {flex-wrap:wrap}
+  footer a {white-space:nowrap}
+}
+@media(max-width:440px) {
+  nav .gallery {border:0;padding:0;margin-left:auto}
+  nav .info {margin-left:0}
+  #share span {position:absolute;right:5%;top:58px;font-size:12px;opacity:0}
+  #share.copied span {opacity:1}
+  .stat {gap:12px}
+  .chooser {gap:6px}
+}
+@media(max-width:360px) {
+  nav img {width:119px}
+  .chooser .cyclone {display:none}
+  .chooser {padding:0 10px}
+  .controls button {width:39px}
+  .replay {padding:8px}
+  #fix {font-size:10px}
+  #others {grid-template-columns:1fr}
+}
+</style>
+</head>
+<body class="viz-page" data-content-id="visualization:after-the-storm" data-content-type="visualization" data-content-slug="after-the-storm">
+<header>
+  <nav class="wrap" aria-label="Site">
+    <a href="/"><img src="/assets/brand/wordmark-dark.svg" alt="NobodyNamed"></a>
+    <a class="gallery" href="/viz/">Visualizations</a>
+    <button class="info" aria-label="About the data" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></svg><span>About the data</span></button>
+    <button id="share" aria-label="Copy link to this storm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 19"/></svg><span aria-live="polite">Copy link</span></button>
+  </nav>
+</header>
+<main>
+  <section class="hero" aria-label="Storm explorer">
+    <div class="wrap">
+      <div class="intro">
+        <div class="eyebrow">Hurricanes &amp; baby names</div>
+        <h1>After the <em>Storm</em></h1>
+        <p class="lede">What happens to a baby name when a hurricane shares it?</p>
+        <div class="controls">
+          <label class="chooser">
+            <svg class="cyclone" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 2C10 2 5 7 5 13a6 6 0 0 0 12 0 5 5 0 0 0-10 0M5 22c9 0 14-5 14-11a6 6 0 0 0-12 0 5 5 0 0 0 10 0"/><circle cx="12" cy="12" r="2"/></svg>
+            <span id="stormName"></span><span id="stormYear"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            <select aria-label="Choose a hurricane" id="storm"></select>
+          </label>
+          <button id="prev" aria-label="Previous storm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button id="next" aria-label="Next storm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+        </div>
+        <div class="stat" aria-live="polite" aria-atomic="true"><span id="delta"></span><p id="detail"></p></div>
+      </div>
+    </div>
+    <figure class="map">
+      <canvas id="atlas" role="img"></canvas>
+      <canvas id="weather" aria-hidden="true"></canvas>
+      <div class="map-tools"><span id="fix"></span><button class="replay"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2 13 8 3 14Z"/></svg><span>Replay track</span></button></div>
+    </figure>
+  </section>
+  <figure class="wrap chart">
+    <div class="heading">
+      <div><h2 id="title"></h2><p id="units"></p></div>
+      <div class="switch" role="group" aria-label="Measure">
+        <button aria-pressed="true" id="counts">Births</button>
+        <button aria-pressed="false" id="rates">Per 100k</button>
+      </div>
+    </div>
+    <div class="plot">
+      <svg tabindex="0" role="slider" aria-label="Explore each birth year" aria-describedby="story"></svg>
+      <div id="tip" hidden></div>
+    </div>
+    <figcaption id="story"></figcaption>
+  </figure>
+  <section class="compare wrap">
+    <h2>Eight storms, eight stories</h2>
+    <p id="comparison"></p>
+    <div id="others"></div>
+  </section>
+</main>
+<footer class="wrap">
+  <span>Sources · <a href="https://www.ssa.gov/oact/babynames/limits.html">Social Security Administration</a> · <a href="https://www.nhc.noaa.gov/data/#hurdat">NOAA</a> · <a href="https://www.naturalearthdata.com/">Natural Earth</a></span>
+  <a href="/viz/">All visualizations →</a>
+</footer>
+<dialog aria-labelledby="about">
+  <form method="dialog"><button aria-label="Close">×</button></form>
+  <h2 id="about">About the data</h2>
+  <p>Each percentage compares two annual averages, the three full calendar years before the storm and the three after it. The chart includes the storm year, marked by the dashed line. Counts and rates use the exact spelling and sex shown.</p>
+  <p>Rates divide each year’s <a href="https://www.ssa.gov/oact/babynames/limits.html">SSA name count</a> by all <a href="https://www.ssa.gov/oact/babynames/numberUSbirths.html">SSA records of the same sex and birth year</a>, then multiply by 100,000. Percentages use unrounded values. Each small chart has its own vertical scale.</p>
+  <p>The map follows the regional portion of each <a href="https://www.nhc.noaa.gov/data/hurdat/hurdat2-1851-2024-040425.txt">NOAA Atlantic track</a>. Dots mark observations. The spiral illustrates the storm’s center, with winds rounded to the nearest 5 mph and dates in UTC. Replay steps through observations at equal intervals. Map boundaries come from Natural Earth.</p>
+  <p>These eight storms illustrate different naming patterns. Other influences and trends that began years earlier can also explain the changes.</p>
+</dialog>
+<script src="/assets/vendor/d3.v7.9.2.min.js"></script>
+<script src="/assets/after-the-storm-data.js?v=1"></script>
+<script src="/assets/after-the-storm.js?v=1"></script>
+<script src="/assets/analytics.js?v=2" defer></script>
+</body>
+</html>
