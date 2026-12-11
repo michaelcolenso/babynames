@@ -57,3 +57,9 @@ jobs:
 
       - name: Deploy ingest worker
         run: npm run deploy:ingest
+
+      - name: Apply D1 migrations
+        run: npm run migrations:apply
+        
+      - name: Smoke test production
+        run: npm run smoke:prod
