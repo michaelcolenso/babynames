@@ -4,7 +4,7 @@
 // /api/name and /api/enrichment. All values are precomputed offline by the
 // ingest worker's diaspora compute pass; this only reads D1.
 
-import { getNameDiaspora, getNameWithSeries, type Sex } from "@nv/shared";
+import { getNameDiaspora, getNameSexRows, type Sex } from "@nv/shared";
 import type { PagesFunction } from "@cloudflare/workers-types";
 import { safeDecodeURIComponent } from "../../_params";
 
@@ -25,7 +25,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   if (reqSex === "M" || reqSex === "F") {
     sex = reqSex;
   } else {
-    const rows = await getNameWithSeries(ctx.env.DB, lower);
+    const rows = await getNameSexRows(ctx.env.DB, lower);
     if (!rows.length) {
       return Response.json(
         { error: "not_found" },
@@ -35,12 +35,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
         },
       );
     }
-    let best: { sex: Sex; total: number } | null = null;
-    for (const r of rows) {
-      const total = r.series.reduce((acc, p) => acc + p.count, 0);
-      if (!best || total > best.total) best = { sex: r.row.sex, total };
-    }
-    sex = best!.sex;
+    sex = rows[0]!.sex;
   }
 
   const diaspora = await getNameDiaspora(ctx.env.DB, lower, sex);
@@ -58,7 +53,6 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "public, s-maxage=604800, stale-while-revalidate=86400",
-      "X-Cache-Key": `diaspora:${lower}:${sex}`,
     },
   });
 };

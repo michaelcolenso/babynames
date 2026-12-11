@@ -71,6 +71,7 @@ test("leaves self-caching routes out of the variant cache", async () => {
     "/api/gender-crossings",
     "/api/name-survival",
     "/api/name-universe",
+    "/api/peak-speed",
     "/api/phoneme-families",
     "/api/suffix-waves",
     "/api/terminal-letters",

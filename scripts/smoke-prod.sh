@@ -56,13 +56,12 @@ check_metrics() {
 
 check_html_name_page() {
   probe "/name/emma/"
-  if [[ "$SMOKE_CODE" == "301" || "$SMOKE_CODE" == "302" ]]; then
-    if [[ "$SMOKE_LOCATION" == "/" ]]; then
-      echo "FAIL /name/emma/: redirected to /"
-      return 1
-    fi
-  fi
-  echo "PASS /name/emma/ (status ${SMOKE_CODE:-unknown})"
+  [[ "$SMOKE_CODE" == "301" ]] || { echo "FAIL /name/emma/: expected 301 got ${SMOKE_CODE}"; return 1; }
+  case "$SMOKE_LOCATION" in
+    "/name/Emma/"|"${BASE_URL}/name/Emma/") ;;
+    *) echo "FAIL /name/emma/: unexpected Location ${SMOKE_LOCATION}"; return 1 ;;
+  esac
+  echo "PASS /name/emma/ (${SMOKE_CODE} -> ${SMOKE_LOCATION})"
 }
 
 check_json "/api/meta"
@@ -70,6 +69,8 @@ check_json "/api/search?q=emma"
 check_json "/api/name/emma"
 check_json "/api/landing/rising"
 check_html_name_page
+expect_type "/name/Emma/" "text/html"
+expect_type "/" "text/html"
 check_xml
 check_metrics
 

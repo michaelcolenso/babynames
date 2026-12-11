@@ -7,7 +7,15 @@ import type { Sex } from "@nv/shared";
 export type IngestMessage =
   | { type: "rows"; runId: string; year: number; rows: ChunkRow[] }
   | { type: "year-totals"; runId: string; totals: YearTotalRow[] }
-  | { type: "finalize"; runId: string; ym: number; yM: number; etag: string | null }
+  | {
+      type: "finalize";
+      runId: string;
+      ym: number;
+      yM: number;
+      etag: string | null;
+      expectedRows?: number;
+      attempt?: number;
+    }
   // State-level pipeline (diaspora map). state-rows lands raw rows into
   // name_states; diaspora-finalize is the cursor-paged compute chain that
   // self-re-enqueues until every (name, sex) is summarized, then swaps.

@@ -94,6 +94,7 @@ const SELF_CACHED_ROUTES = new Set([
   "/api/gender-crossings",
   "/api/name-survival",
   "/api/name-universe",
+  "/api/peak-speed",
   "/api/phoneme-families",
   "/api/suffix-waves",
   "/api/terminal-letters",

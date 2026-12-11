@@ -230,10 +230,12 @@ async function runIngest(env: Env, force: boolean, r2Key: string | null): Promis
     // Fan out: one queue message per CHUNK_ROWS rows, plus year-totals msgs.
     let buf: ChunkRow[] = [];
     let bufYear = 0;
+    let totalRowsEnqueued = 0;
     const totals = new Map<string, YearTotalRow>();
 
     const flush = async () => {
       if (!buf.length) return;
+      totalRowsEnqueued += buf.length;
       await env.INGEST_QUEUE.send({ type: "rows", runId, year: bufYear, rows: buf });
       buf = [];
     };
@@ -252,10 +254,13 @@ async function runIngest(env: Env, force: boolean, r2Key: string | null): Promis
     }
 
     await env.INGEST_QUEUE.send({ type: "year-totals", runId, totals: [...totals.values()] });
-    await env.INGEST_QUEUE.send({ type: "finalize", runId, ym, yM, etag });
+    await env.INGEST_QUEUE.send(
+      { type: "finalize", runId, ym, yM, etag, expectedRows: totalRowsEnqueued, attempt: 0 },
+      { delaySeconds: 120 },
+    );
 
     console.log(
-      JSON.stringify({ message: "ingest enqueued", runId, years: { min: ym, max: yM } }),
+      JSON.stringify({ message: "ingest enqueued", runId, years: { min: ym, max: yM }, expectedRows: totalRowsEnqueued }),
     );
   } catch (err) {
     console.error(
@@ -366,6 +371,44 @@ async function handleMessage(env: Env, msg: IngestMessage): Promise<void> {
 
     case "finalize": {
       try {
+        if (typeof msg.expectedRows === "number") {
+          const staged = await env.DB.prepare(
+            "SELECT COUNT(*) AS n FROM name_year_raw_staging WHERE run_id = ?1",
+          )
+            .bind(msg.runId)
+            .first<{ n: number }>();
+          const stagedCount = Number(staged?.n ?? 0);
+          if (stagedCount < msg.expectedRows) {
+            const attempt = msg.attempt ?? 0;
+            if (attempt >= 10) {
+              throw new Error(
+                `ingest finalize barrier timed out: expected ${msg.expectedRows} staged rows, got ${stagedCount}`,
+              );
+            }
+            console.log(
+              JSON.stringify({
+                message: "ingest finalize waiting on staging rows",
+                runId: msg.runId,
+                stagedCount,
+                expectedRows: msg.expectedRows,
+                attempt: attempt + 1,
+              }),
+            );
+            await env.INGEST_QUEUE.send(
+              {
+                type: "finalize",
+                runId: msg.runId,
+                ym: msg.ym,
+                yM: msg.yM,
+                etag: msg.etag,
+                expectedRows: msg.expectedRows,
+                attempt: attempt + 1,
+              },
+              { delaySeconds: 60 },
+            );
+            return;
+          }
+        }
         // Minted before finalize so the rankings cache can be published under
         // the same version written to meta below.
         const dataVersion = crypto.randomUUID();

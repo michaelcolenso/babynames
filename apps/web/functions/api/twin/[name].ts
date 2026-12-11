@@ -45,7 +45,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   const dataVersion = (await getMeta(ctx.env.DB, META_KEYS.dataVersion)) ?? "dev";
   const [targetRow, allSparks] = await Promise.all([
     getNameSpark(ctx.env.DB, nameLower),
-    getCachedNameSparks(ctx.env.DB, dataVersion),
+    getCachedNameSparks(ctx.env.DB, dataVersion, ctx.waitUntil.bind(ctx)),
   ]);
 
   if (!targetRow) {

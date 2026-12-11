@@ -167,7 +167,7 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     return Response.json({ error: "not_found" }, { status: 404 });
   }
 
-  const allSparks = await getCachedNameSparks(ctx.env.DB, dataVersion ?? "dev");
+  const allSparks = await getCachedNameSparks(ctx.env.DB, dataVersion ?? "dev", ctx.waitUntil.bind(ctx));
 
   const report = await Promise.all(
     rows.map(async ({ row, series }) => {

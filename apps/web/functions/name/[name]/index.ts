@@ -7,7 +7,7 @@
 
 import {
   classify,
-  enrichName,
+  enrichNameFromSeries,
   getMeta,
   getNameDiaspora,
   getNameDiscoveryClusters,
@@ -114,7 +114,8 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
   };
   const cls = classify({ series: record.series, yM: record.yM })!;
   const primaryRow = rows.find((r) => r.row.sex === primary.sex) ?? rows[0]!;
-  const [relatedNames, discovery, peerNames, yearTotals, enrichment, enrichmentBundle, diaspora, strongholds, hasShadow, latestRank] = await Promise.all([
+  const enrichment = enrichNameFromSeries(primaryRow.row.name, primaryRow.row.sex, primaryRow.series, record.yM);
+  const [relatedNames, discovery, peerNames, yearTotals, enrichmentBundle, diaspora, strongholds, hasShadow, latestRank] = await Promise.all([
     listRelatedNames(ctx.env.DB, lower, primaryRow.row.sex, primaryRow.row.status, primaryRow.row.peak_year, 6),
     getNameDiscoveryClusters(ctx.env.DB, {
       currentNameLower: lower,
@@ -125,7 +126,6 @@ export const onRequestGet: PagesFunction<Env, "name"> = async (ctx) => {
     }),
     getTopNamesForYear(ctx.env.DB, cls.peakYear, 5).catch(() => []),
     getYearTotalsForYears(ctx.env.DB, primaryRow.row.sex, [cls.peakYear, record.yM]).catch(() => []),
-    enrichName(ctx.env.DB, record.name, record.sex).catch(() => null),
     getNameEnrichmentBundle(ctx.env.DB, lower, primaryRow.row.sex).catch(() => null),
     getNameDiaspora(ctx.env.DB, lower, primaryRow.row.sex).catch(() => null),
     getNameStrongholds(ctx.env.DB, lower, primaryRow.row.sex).catch(() => []),
