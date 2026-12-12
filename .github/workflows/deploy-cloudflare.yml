@@ -50,7 +50,9 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "CLOUDFLARE_ACCOUNT_ID secret is not set" && exit 1)
 
       - name: Build shared package
-        run: npm run build
+        run: npm run - name:       
+        #Apply D1 migrations
+        run: npm run migrations:apply   
 
       - name: Deploy web (Pages)
         run: npm run deploy:web
