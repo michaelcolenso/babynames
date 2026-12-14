@@ -49,7 +49,7 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "CLOUDFLARE_API_TOKEN secret is not set" && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "CLOUDFLARE_ACCOUNT_ID secret is not set" && exit 1)
 
-            - name: Build shared package
+      - name: Build shared package
         run: npm run build
 
       # Schema goes out before the code that reads it. Run after the deploys,
