@@ -49,19 +49,20 @@ jobs:
           test -n "$CLOUDFLARE_API_TOKEN" || (echo "CLOUDFLARE_API_TOKEN secret is not set" && exit 1)
           test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "CLOUDFLARE_ACCOUNT_ID secret is not set" && exit 1)
 
-      - name: Build shared package
-        run: npm run - name:       
-        #Apply D1 migrations
-        run: npm run migrations:apply   
+            - name: Build shared package
+        run: npm run build
+
+      # Schema goes out before the code that reads it. Run after the deploys,
+      # a new table or column would be missing while the new code is already
+      # live; run first, a failed migration stops the deploy instead.
+      # Migrations must therefore stay additive (safe under the old code).
+      - name: Apply D1 migrations
+        run: npm run migrations:apply
 
       - name: Deploy web (Pages)
         run: npm run deploy:web
 
       - name: Deploy ingest worker
         run: npm run deploy:ingest
-
-      - name: Apply D1 migrations
-        run: npm run migrations:apply
-        
       - name: Smoke test production
         run: npm run smoke:prod
