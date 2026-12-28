@@ -44,6 +44,17 @@ const result = {
   totalNames: 2,
 };
 
+test("one-way-street viz identifies the girls’ series and uses its own title", () => {
+  const oneWay = CONTENT_DEFINITIONS.find((item) => item.slug === "one-way-street")!;
+  const html = renderFactoryVizPage(oneWay, { members: [member("Ashley", "F", 54856)], totalNames: 1 }, {
+    canonicalBase: "https://nobodynamed.com",
+    dataMaxYear: 2025,
+  });
+  assert.match(html, /<h1>One-Way Street: Girls’ Naming Trends for 25 Shared Names<\/h1>/);
+  assert.match(html, /class="chart-panel-name">Ashley \(girls\)<\/div>/);
+  assert.ok(!html.includes(oneWay.title));
+});
+
 test("viz page: one H1, canonical, JSON-LD parses, identity attrs present", () => {
   const html = renderFactoryVizPage(def, result, {
     canonicalBase: "https://nobodynamed.com",
