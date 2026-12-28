@@ -17,6 +17,7 @@ import {
   computeFlashFloods,
   computeGlaciers,
   computePlateaus,
+  computeOneWayStreet,
   csvToNameYearRows,
   chartPanelHtml,
   evaluateClaims,
@@ -121,6 +122,11 @@ function runCompute(def: ContentDefinitionT, data: LoadResult): FactoryResult {
       minFallYears: def.compute.minFallYears ?? undefined,
       thresholdShare: def.compute.thresholdShare ?? undefined,
     });
+  }
+  if (def.compute.family === "one-way-street") {
+    if (!existsSync(SQLITE)) throw new Error(`one-way-street needs the 2025 SQLite snapshot at ${SQLITE}; the legacy CSV lacks the 2025 observations this analysis requires.`);
+    const { family: _family, ...options } = def.compute;
+    return computeOneWayStreet(data.series, data.display, options);
   }
   return computePlateaus(data.series, data.display, {
     minPeak: def.compute.minPeak ?? undefined,

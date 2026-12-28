@@ -55,8 +55,32 @@ export interface PlateausResult {
   totalNames: number;
 }
 
+export interface OneWayStreetMember {
+  name: string;
+  sex: "F";
+  malePeakYear: number;
+  malePeak: number;
+  femalePeakYear: number;
+  femalePeak: number;
+  /** Male count in the female-peak year (overlap). */
+  boysAtFemalePeak: number;
+  /** Female count in the male-peak year (overlap). */
+  girlsAtMalePeak: number;
+  maleLatest: number;
+  femaleLatest: number;
+  firstYear: number;
+  peakYear: number;
+  peakCount: number;
+  series: Record<number, number>;
+}
+
+export interface OneWayStreetResult {
+  members: OneWayStreetMember[];
+  totalNames: number;
+}
+
 /** Union accepted by claim functions / renderers across families. */
-export type FactoryResult = FlashFloodsResult | GlaciersResult | PlateausResult;
+export type FactoryResult = FlashFloodsResult | GlaciersResult | PlateausResult | OneWayStreetResult;
 
 export type FactoryKind = "viz" | "post" | "both";
 export type FactoryRolloutState = "draft" | "reviewed" | "published";
@@ -82,6 +106,14 @@ export type ComputeSpec =
       minPeak?: number;
       thresholdShare?: number;
       minPlateauYears?: number;
+    }
+  | {
+      family: "one-way-street";
+      minMalePeak?: number;
+      minFemalePeak?: number;
+      maxPeakGapYears?: number;
+      maxMaleShareByEnd?: number;
+      minFemaleToMalePeakRatio?: number;
     };
 
 export type ClaimValue = number | string;
@@ -107,7 +139,7 @@ export interface ContentDefinition {
   claims: Record<
     string,
     (
-      members: Array<FlashFloodMember | GlacierMember | PlateauMember>,
+      members: FactoryResult["members"],
       meta: { totalNames: number },
     ) => ClaimValue
   >;
