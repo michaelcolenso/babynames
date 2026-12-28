@@ -252,6 +252,7 @@ export const CONTENT_DEFINITIONS: ContentDefinition[] = [
     slug: "one-way-street",
     kind: "both",
     title: "When Ashley and Taylor Peaked for Boys",
+    vizTitle: "One-Way Street: Girls’ Naming Trends for 25 Shared Names",
     description:
       "In Ashley’s biggest year for boys, nearly ten times as many girls got the name. U.S. baby-name records show how much those waves overlapped.",
     sourceVersion: "ssa-national-2025",

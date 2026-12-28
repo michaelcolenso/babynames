@@ -19,6 +19,8 @@ export function renderFactoryVizPage(
   opts: RenderVizOpts,
 ): string {
   const canonical = `${opts.canonicalBase}/viz/${def.slug}`;
+  const title = def.vizTitle ?? def.title;
+  const girlsOnly = def.compute.family === "one-way-street";
   const identity = {
     contentId: contentId("visualization", def.slug),
     contentType: "visualization" as const,
@@ -38,7 +40,7 @@ export function renderFactoryVizPage(
     .map((m) =>
       chartPanelHtml({
         member: {
-          name: m.name,
+          name: girlsOnly ? `${m.name} (girls)` : m.name,
           firstYear: m.firstYear ?? m.riseStartYear ?? m.peakYear,
           peakYear: m.peakYear,
           peakCount: m.peakCount,
@@ -58,7 +60,7 @@ export function renderFactoryVizPage(
     .join("\n");
 
   const body = `<div ${contentIdentityMeta(identity)}>
-<h1>${escapeHtml(def.title)}</h1>
+<h1>${escapeHtml(title)}</h1>
 <p class="factory-intro">${escapeHtml(def.description)}</p>
 ${panels}
 <table class="factory-table">
@@ -71,7 +73,7 @@ ${tableRows}
 </div>`;
 
   return pageShell({
-    title: def.title,
+    title,
     description: def.description,
     canonical,
     currentPath: `/viz/${def.slug}`,
@@ -80,14 +82,14 @@ ${tableRows}
       {
         "@context": "https://schema.org",
         "@type": "WebPage",
-        name: def.title,
+        name: title,
         description: def.description,
         url: canonical,
       },
       {
         "@context": "https://schema.org",
         "@type": "Dataset",
-        name: def.title,
+        name: title,
         description: def.description,
         url: canonical,
         creator: { "@type": "Organization", name: "NobodyNamed" },

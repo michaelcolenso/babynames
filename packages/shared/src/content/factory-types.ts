@@ -128,6 +128,7 @@ export interface ContentDefinition {
   slug: string;
   kind: FactoryKind;
   title: string;
+  vizTitle?: string;
   description: string;
   sourceVersion: string;
   rolloutState: FactoryRolloutState;
